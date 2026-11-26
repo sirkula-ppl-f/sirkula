@@ -210,6 +210,7 @@ class AdminMonitoringServiceTest extends TestCase
         Listing::factory()->create(['user_id' => $sellerAktifA->id, 'region_id' => $regionA->id, 'hub_id' => $hubAktif->id, 'publish_status' => 'INACTIVE']);
         Listing::factory()->create(['user_id' => $sellerSuspended->id, 'region_id' => $regionA->id, 'hub_id' => $hubAktif->id]);
         Listing::factory()->create(['user_id' => $sellerAktifA->id, 'region_id' => $regionA->id, 'hub_id' => $hubArsip->id]);
+        Listing::factory()->dinonaktifkanAdmin()->create(['user_id' => $sellerAktifA->id, 'region_id' => $regionA->id, 'hub_id' => $hubAktif->id]);
 
         $all = $this->service->getDashboardData();
         $this->assertSame(3, $all['kpis']['active_listings_count']);
@@ -320,5 +321,54 @@ class AdminMonitoringServiceTest extends TestCase
         $sepBucket = collect($all['monthly_series'])->firstWhere('month_key', '2026-09');
         $this->assertSame(1, $sepBucket['orders_count']);
         $this->assertSame(80_000, $sepBucket['total_amount']);
+    }
+
+    public function test_resolusi_wilayah_dan_hub_fallback_ke_wilayah_penjual_atau_label_belum_tercatat(): void
+    {
+        $bali = Region::create(['name' => 'Bali', 'code' => '51']);
+        $sellerDenganWilayah = User::factory()->create(['region_id' => $bali->id]);
+        $sellerTanpaWilayah = User::factory()->create(['region_id' => null]);
+        $buyer = User::factory()->create();
+
+        // Pesanan 1: listing_id null, tetapi penjual punya region_id Bali
+        $orderBali = Order::factory()->paid()->create([
+            'buyer_id' => $buyer->id,
+            'seller_id' => $sellerDenganWilayah->id,
+            'total' => 60_000,
+        ]);
+        OrderItem::factory()->recyclable(3.00)->create([
+            'order_id' => $orderBali->id,
+            'listing_id' => null,
+            'quantity' => 2,
+            'subtotal' => 60_000,
+        ]);
+
+        // Pesanan 2: listing_id null dan penjual tanpa wilayah
+        $orderUnknown = Order::factory()->paid()->create([
+            'buyer_id' => $buyer->id,
+            'seller_id' => $sellerTanpaWilayah->id,
+            'total' => 25_000,
+        ]);
+        OrderItem::factory()->preloved()->withoutWeight()->create([
+            'order_id' => $orderUnknown->id,
+            'listing_id' => null,
+            'quantity' => 1,
+            'subtotal' => 25_000,
+        ]);
+
+        $data = $this->service->getDashboardData();
+
+        $byRegion = collect($data['by_region'])->keyBy('region_name');
+        $this->assertTrue($byRegion->has('Bali'));
+        $this->assertSame(1, $byRegion['Bali']['orders_count']);
+        $this->assertSame(6.0, $byRegion['Bali']['known_weight_kg']);
+
+        $this->assertTrue($byRegion->has(AdminMonitoringService::UNKNOWN_REGION_LABEL));
+        $this->assertSame(1, $byRegion[AdminMonitoringService::UNKNOWN_REGION_LABEL]['orders_count']);
+        $this->assertNull($byRegion[AdminMonitoringService::UNKNOWN_REGION_LABEL]['known_weight_kg']);
+
+        $baliHubRow = collect($data['by_hub'])->firstWhere('region_name', 'Bali');
+        $this->assertNotNull($baliHubRow);
+        $this->assertSame(AdminMonitoringService::UNKNOWN_HUB_LABEL, $baliHubRow['hub_name']);
     }
 }

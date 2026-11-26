@@ -550,3 +550,32 @@ Factory riwayat tidak mengubah status listing. Untuk alur sungguhan pakai `Listi
 
 - Feature: `tests/Feature/ListingModeration/` (integritas riwayat, aturan tayang, service, pembayaran yang sedang berjalan), `tests/Feature/Admin/ListingModeration*Test.php` (akses, daftar, detail, aksi, riwayat, navigasi), `tests/Feature/View/ListingModerationViewTest.php` (komponen bersama), dan `tests/Unit/Support/RequestIdTest.php`.
 - Dusk: `tests/Browser/ListingModerationTest.php`. Isinya: alur nonaktifkan dan pulihkan beserta efeknya di katalog dan riwayat global, catatan belum tayang, batal di dialog, validasi alasan, tampilan 360px, menu seluler admin, dan filter yang tidak terpotong di layar desktop (1024, 1280, dan 1440px).
+
+## Dashboard Monitoring Admin & Ekspor CSV (PBI-21)
+
+Admin memantau ringkasan operasional platform dan mengekspor laporan agregat dalam format CSV sesuai kebutuhan **FR-022**.
+
+### Route dan akses
+
+File `routes/web.php` (untuk `/admin`) dan `routes/modules/monitoring.php` (untuk ekspor CSV), seluruhnya di grup `['auth', 'active', 'role:ADMIN']`.
+
+| Nama route | Method | URL | Isi |
+|---|---|---|---|
+| `admin.dashboard` | GET | `/admin` | Dashboard Monitoring Admin: filter `periode` (`all`, `this_month`, `last_3_months`, `this_year`), `region_id`, dan `hub_id`; KPI listing aktif, pengguna aktif, transaksi lunas, nilai transaksi, dan estimasi berat; grafik batang 6 bulan terakhir (WIB); agregat per tipe listing (`PRELOVED`, `RECYCLABLE`, `UPCYCLE`); tabel agregat per wilayah & hub; serta ikhtisar data master & pintasan modul |
+| `admin.monitoring.export` | GET | `/admin/monitoring/ekspor-csv` | Mengunduh laporan agregat CSV (`text/csv; charset=UTF-8`) yang mengikuti filter aktif (`periode`, `region_id`, `hub_id`) |
+
+### Aturan perhitungan & keamanan (`App\Services\AdminMonitoringService`)
+
+- **Hanya pesanan lunas (`Order::STATUS_PAID`)** yang dihitung; status `PENDING_PAYMENT`, `PAYMENT_REVIEW`, `CANCELLED`, dan `EXPIRED` diabaikan.
+- **Anti hitung ganda:** jumlah pesanan lunas dihitung di level pesanan unik (`COUNT(*)` atau `COUNT(DISTINCT order_items.order_id)`).
+- **Listing aktif & pengguna aktif:** memakai `Listing::purchasable()` (otomatis mengecualikan listing `HIDDEN` hasil moderasi PBI-06) dan `User::where('status', UserStatus::Active)`.
+- **Berat tidak diketahui ≠ 0 kg:** item dengan `weight_per_unit_snapshot` bernilai `null` tidak dianggap `0 kg`; bila suatu kelompok tidak memiliki item dengan data berat, nilainya `null` (`Belum terdata` / `Tidak diketahui`).
+- **Resolusi wilayah transaksi:** prioritas `COALESCE(listings.region_id, hubs.region_id, sellers.region_id)`.
+- **Mitigasi CSV Formula Injection & Privasi Data (PII):** seluruh sel CSV melewati `AdminMonitoringService::sanitizeCsvRow()` yang memberi prefix apostrof (`'`) bila diawali `=`, `+`, `-`, `@`, `\t`, `\r`, `\n` (termasuk setelah spasi awal), dan laporan CSV hanya berisi data agregat tanpa nama/email/data pribadi pengguna.
+
+### Tes
+
+- Unit: `tests/Unit/Services/AdminMonitoringCsvSanitizerTest.php`.
+- Feature: `tests/Feature/Admin/AdminMonitoringServiceTest.php`, `tests/Feature/Admin/AdminMonitoringDashboardTest.php`, `tests/Feature/Admin/AdminMonitoringCsvExportTest.php`, `tests/Feature/Admin/AdminDashboardTest.php`.
+- Dusk: `tests/Browser/AdminMonitoringBrowserTest.php`.
+
