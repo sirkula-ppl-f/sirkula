@@ -19,6 +19,8 @@ class CircularActivityDemoSeederTest extends TestCase
         $this->seed(CircularActivityDemoSeeder::class);
 
         $warga = User::query()->where('email', CircularActivityDemoSeeder::DEMO_EMAIL)->firstOrFail();
+        $this->assertNotNull($warga->email_verified_at);
+
         $report = app(CircularActivityService::class)->summarize($warga);
 
         // 6 pesanan PAID + 1 pesanan PENDING_PAYMENT (hanya 6 PAID yang dihitung)

@@ -47,27 +47,27 @@ class CircularActivityDemoSeeder extends Seeder
         }
 
         DB::transaction(function () {
-            $warga = User::query()->firstOrCreate(
-                ['email' => self::DEMO_EMAIL],
-                [
+            $warga = User::query()->firstOrNew(['email' => self::DEMO_EMAIL]);
+            if (! $warga->exists) {
+                $warga->forceFill([
                     'name' => 'Warga Demo Sirkular',
                     'password' => Hash::make('password123'),
                     'role' => UserRole::Warga,
                     'status' => UserStatus::Active,
                     'email_verified_at' => now(),
-                ]
-            );
+                ])->save();
+            }
 
-            $mitra = User::query()->firstOrCreate(
-                ['email' => self::PARTNER_EMAIL],
-                [
+            $mitra = User::query()->firstOrNew(['email' => self::PARTNER_EMAIL]);
+            if (! $mitra->exists) {
+                $mitra->forceFill([
                     'name' => 'Bank Sampah & Pengrajin Mitra',
                     'password' => Hash::make('password123'),
                     'role' => UserRole::Warga,
                     'status' => UserStatus::Active,
                     'email_verified_at' => now(),
-                ]
-            );
+                ])->save();
+            }
 
             $nowWib = CarbonImmutable::now(CircularActivityService::TIMEZONE);
 
