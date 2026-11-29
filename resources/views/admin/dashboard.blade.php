@@ -20,9 +20,6 @@
 
     $hasMonthlyActivity = collect($monthlySeries)->sum('orders_count') > 0;
 
-    // Format berat Indonesia: 12,5 kg (tanpa nol berlebih).
-    $formatKg = fn (float $kg) => rtrim(rtrim(number_format($kg, 2, ',', '.'), '0'), ',').' kg';
-
     $typeBadgeClasses = [
         ListingType::Preloved->value => 'bg-sky-50 text-sky-800 ring-sky-600/20',
         ListingType::Recyclable->value => 'bg-emerald-50 text-emerald-800 ring-emerald-600/20',
@@ -175,7 +172,9 @@
                 </dd>
                 <p class="mt-1 text-xs text-gray-600">
                     @if ($stats['listings_hidden'] > 0)
-                        <span class="font-medium text-amber-700">{{ $stats['listings_hidden'] }} dinonaktifkan admin</span>
+                        <span class="font-medium text-amber-700">
+                            {{ $stats['listings_hidden'] }} dinonaktifkan admin{{ $hasFilters ? ' (total platform)' : '' }}
+                        </span>
                     @else
                         Siap dibeli di katalog
                     @endif
@@ -189,7 +188,9 @@
                 </dd>
                 <p class="mt-1 text-xs text-gray-600">
                     @if ($stats['users_suspended'] > 0)
-                        <span class="font-medium text-amber-700">{{ $stats['users_suspended'] }} akun ditangguhkan</span>
+                        <span class="font-medium text-amber-700">
+                            {{ $stats['users_suspended'] }} akun ditangguhkan{{ $hasFilters ? ' (total platform)' : '' }}
+                        </span>
                     @else
                         Seluruh akun berstatus aktif
                     @endif
@@ -218,7 +219,7 @@
                 <dt class="text-xs font-medium text-gray-500">Estimasi Berat Tercatat</dt>
                 <dd class="mt-1 text-2xl font-bold text-gray-900" dusk="monitoring-kpi-known-weight">
                     @if ($kpis['known_weight_kg'] !== null)
-                        {{ $formatKg($kpis['known_weight_kg']) }}
+                        {{ IndonesianFormat::weightKg($kpis['known_weight_kg']) }}
                     @else
                         <span class="text-base font-medium text-gray-500">Belum terdata</span>
                     @endif
@@ -275,7 +276,7 @@
                                         <p class="text-xs font-medium text-gray-800">{{ $month['label'] }}</p>
                                         <p class="text-[11px] text-gray-500">
                                             @if ($month['known_weight_kg'] !== null)
-                                                {{ $formatKg($month['known_weight_kg']) }}
+                                                {{ IndonesianFormat::weightKg($month['known_weight_kg']) }}
                                             @elseif ($month['orders_count'] > 0)
                                                 Berat blm terdata
                                             @else
@@ -293,7 +294,7 @@
                             <li>
                                 {{ $month['label'] }}: {{ $month['orders_count'] }} pesanan lunas,
                                 nilai {{ IndonesianFormat::rupiah($month['total_amount']) }},
-                                estimasi berat {{ $month['known_weight_kg'] !== null ? $formatKg($month['known_weight_kg']) : 'belum terdata' }}.
+                                estimasi berat {{ $month['known_weight_kg'] !== null ? IndonesianFormat::weightKg($month['known_weight_kg']) : 'belum terdata' }}.
                             </li>
                         @endforeach
                     </ul>
@@ -343,7 +344,7 @@
                                     <div>
                                         <dt class="text-gray-500">Berat</dt>
                                         <dd class="font-semibold text-gray-900">
-                                            {{ $type['known_weight_kg'] !== null ? $formatKg($type['known_weight_kg']) : 'Tidak diketahui' }}
+                                            {{ $type['known_weight_kg'] !== null ? IndonesianFormat::weightKg($type['known_weight_kg']) : 'Tidak diketahui' }}
                                         </dd>
                                     </div>
                                 </dl>
@@ -411,7 +412,7 @@
                             </td>
                             <td class="whitespace-nowrap px-4 py-3 text-right text-gray-700">
                                 @if ($row['known_weight_kg'] !== null)
-                                    {{ $formatKg($row['known_weight_kg']) }}
+                                    {{ IndonesianFormat::weightKg($row['known_weight_kg']) }}
                                 @else
                                     <span class="text-gray-500">Tidak diketahui</span>
                                 @endif
@@ -473,7 +474,7 @@
                             </td>
                             <td class="whitespace-nowrap px-4 py-3 text-right text-gray-700">
                                 @if ($row['known_weight_kg'] !== null)
-                                    {{ $formatKg($row['known_weight_kg']) }}
+                                    {{ IndonesianFormat::weightKg($row['known_weight_kg']) }}
                                 @else
                                     <span class="text-gray-500">Tidak diketahui</span>
                                 @endif

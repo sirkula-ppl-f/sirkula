@@ -234,39 +234,39 @@ class CircularActivityService
             ];
         }
 
-        $orders = $this->basePaidOrdersQuery($user, self::PERIOD_ALL, $role)
+        $this->basePaidOrdersQuery($user, self::PERIOD_ALL, $role)
             ->whereBetween('paid_at', [$startMonthWib->utc(), $endMonthWib->utc()])
             ->select(['id', 'buyer_id', 'seller_id', 'total', 'paid_at'])
             ->with(['items:id,order_id,quantity,weight_per_unit_snapshot'])
-            ->get();
+            ->chunkById(200, function ($orders) use (&$buckets): void {
+                foreach ($orders as $order) {
+                    if ($order->paid_at === null) {
+                        continue;
+                    }
 
-        foreach ($orders as $order) {
-            if ($order->paid_at === null) {
-                continue;
-            }
+                    $monthKey = CarbonImmutable::instance($order->paid_at)
+                        ->setTimezone(self::TIMEZONE)
+                        ->format('Y-m');
 
-            $monthKey = CarbonImmutable::instance($order->paid_at)
-                ->setTimezone(self::TIMEZONE)
-                ->format('Y-m');
+                    if (! array_key_exists($monthKey, $buckets)) {
+                        continue;
+                    }
 
-            if (! array_key_exists($monthKey, $buckets)) {
-                continue;
-            }
+                    $buckets[$monthKey]['orders_count']++;
+                    $buckets[$monthKey]['total_amount'] += (int) $order->total;
 
-            $buckets[$monthKey]['orders_count']++;
-            $buckets[$monthKey]['total_amount'] += (int) $order->total;
+                    foreach ($order->items as $item) {
+                        $buckets[$monthKey]['quantity_total'] += (int) $item->quantity;
 
-            foreach ($order->items as $item) {
-                $buckets[$monthKey]['quantity_total'] += (int) $item->quantity;
-
-                if ($item->weight_per_unit_snapshot !== null) {
-                    $buckets[$monthKey]['items_with_weight_count']++;
-                    $buckets[$monthKey]['weight_sum'] += (float) $item->weight_per_unit_snapshot * $item->quantity;
-                } else {
-                    $buckets[$monthKey]['items_without_weight_count']++;
+                        if ($item->weight_per_unit_snapshot !== null) {
+                            $buckets[$monthKey]['items_with_weight_count']++;
+                            $buckets[$monthKey]['weight_sum'] += (float) $item->weight_per_unit_snapshot * $item->quantity;
+                        } else {
+                            $buckets[$monthKey]['items_without_weight_count']++;
+                        }
+                    }
                 }
-            }
-        }
+            });
 
         $maxOrders = max(1, ...array_column($buckets, 'orders_count'));
 

@@ -371,4 +371,48 @@ class AdminMonitoringServiceTest extends TestCase
         $this->assertNotNull($baliHubRow);
         $this->assertSame(AdminMonitoringService::UNKNOWN_HUB_LABEL, $baliHubRow['hub_name']);
     }
+
+    public function test_filter_wilayah_provinsi_mencakup_wilayah_anak_kabupaten_kota(): void
+    {
+        $provinsi = Region::create(['name' => 'Jawa Barat', 'code' => '32']);
+        $kota = Region::create(['name' => 'Kota Bandung', 'code' => '3273', 'parent_id' => $provinsi->id]);
+
+        $hub = Hub::create([
+            'name' => 'Hub Kota Bandung',
+            'type' => 'BANK_SAMPAH',
+            'region_id' => $kota->id,
+            'public_address' => 'Jl. Asia Afrika',
+            'status' => 'ACTIVE',
+        ]);
+
+        $seller = User::factory()->create(['region_id' => $kota->id]);
+        $buyer = User::factory()->create();
+
+        $listing = Listing::factory()->create([
+            'user_id' => $seller->id,
+            'region_id' => $kota->id,
+            'hub_id' => $hub->id,
+            'stock' => 3,
+        ]);
+
+        $order = Order::factory()->paid()->create([
+            'buyer_id' => $buyer->id,
+            'seller_id' => $seller->id,
+            'total' => 70_000,
+        ]);
+        OrderItem::factory()->recyclable(2.00)->create([
+            'order_id' => $order->id,
+            'listing_id' => $listing->id,
+            'quantity' => 2,
+            'subtotal' => 70_000,
+        ]);
+
+        $byProvince = $this->service->getDashboardData(['region_id' => $provinsi->id]);
+
+        $this->assertSame(1, $byProvince['kpis']['active_listings_count']);
+        $this->assertSame(1, $byProvince['kpis']['active_users_count']);
+        $this->assertSame(1, $byProvince['kpis']['total_paid_orders']);
+        $this->assertSame(70_000, $byProvince['kpis']['total_amount']);
+        $this->assertSame(4.0, $byProvince['kpis']['known_weight_kg']);
+    }
 }
