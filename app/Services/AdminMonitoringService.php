@@ -246,16 +246,18 @@ class AdminMonitoringService
         $query = Listing::purchasable();
 
         if ($regionId !== null) {
-            $query->where(function (Builder $q) use ($regionId) {
-                $q->where('listings.region_id', $regionId)
-                    ->orWhere(function (Builder $fallbackHub) use ($regionId) {
+            $regionIds = $this->matchingRegionIds($regionId);
+
+            $query->where(function (Builder $q) use ($regionIds) {
+                $q->whereIn('listings.region_id', $regionIds)
+                    ->orWhere(function (Builder $fallbackHub) use ($regionIds) {
                         $fallbackHub->whereNull('listings.region_id')
-                            ->whereHas('hub', fn (Builder $hub) => $hub->where('region_id', $regionId));
+                            ->whereHas('hub', fn (Builder $hub) => $hub->whereIn('region_id', $regionIds));
                     })
-                    ->orWhere(function (Builder $fallbackSeller) use ($regionId) {
+                    ->orWhere(function (Builder $fallbackSeller) use ($regionIds) {
                         $fallbackSeller->whereNull('listings.region_id')
-                            ->whereNull('listings.hub_id')
-                            ->whereHas('seller', fn (Builder $seller) => $seller->where('region_id', $regionId));
+                            ->whereDoesntHave('hub', fn (Builder $hub) => $hub->whereNotNull('region_id'))
+                            ->whereHas('seller', fn (Builder $seller) => $seller->whereIn('region_id', $regionIds));
                     });
             });
         }
@@ -275,7 +277,7 @@ class AdminMonitoringService
         $query = User::query()->where('status', UserStatus::Active);
 
         if ($regionId !== null) {
-            $query->where('region_id', $regionId);
+            $query->whereIn('region_id', $this->matchingRegionIds($regionId));
         }
 
         return $query->count();
@@ -425,7 +427,7 @@ class AdminMonitoringService
                 'orders.total as order_total',
                 'orders.paid_at',
             ])
-            ->get();
+            ->cursor();
 
         foreach ($rows as $row) {
             if ($row->paid_at === null) {
@@ -476,7 +478,7 @@ class AdminMonitoringService
                         ->whereColumn('order_items.order_id', 'orders.id');
                 })
                 ->select(['orders.id', 'orders.total', 'orders.paid_at'])
-                ->get();
+                ->cursor();
 
             foreach ($ordersWithoutItems as $order) {
                 if ($order->paid_at === null) {
@@ -823,7 +825,9 @@ class AdminMonitoringService
         }
 
         if (is_int($value) || is_float($value)) {
-            return (string) $value;
+            $numericText = (string) $value;
+
+            return $value < 0 ? "'".$numericText : $numericText;
         }
 
         $text = (string) $value;
@@ -832,7 +836,9 @@ class AdminMonitoringService
             return '';
         }
 
-        $trimmedLeft = ltrim($text, " \t\r\n");
+        // Hapus spasi Unicode, karakter kontrol (\t, \r, \n, \v, \f, \0), dan UTF-8 BOM di awal
+        $trimmedLeft = preg_replace('/^[\p{Z}\p{C}\x{FEFF}]+/u', '', $text)
+            ?? ltrim($text, " \t\r\n\0\x0B\x0C");
 
         foreach (self::CSV_FORMULA_PREFIXES as $prefix) {
             if (str_starts_with($text, $prefix) || ($trimmedLeft !== '' && str_starts_with($trimmedLeft, $prefix))) {
@@ -877,7 +883,9 @@ class AdminMonitoringService
         $this->applyPeriodFilter($query, $filters['period'], 'orders');
 
         if ($filters['region_id'] !== null) {
-            $query->whereRaw($this->effectiveRegionIdExpression().' = ?', [$filters['region_id']]);
+            $regionIds = $this->matchingRegionIds($filters['region_id']);
+            $placeholders = implode(', ', array_fill(0, count($regionIds), '?'));
+            $query->whereRaw($this->effectiveRegionIdExpression()." IN ({$placeholders})", $regionIds);
         }
 
         if ($filters['hub_id'] !== null) {
@@ -899,6 +907,23 @@ class AdminMonitoringService
         if ($range !== null) {
             $query->whereBetween("{$ordersTable}.paid_at", $range);
         }
+    }
+
+    /**
+     * Daftar ID wilayah yang cocok: wilayah itu sendiri beserta seluruh wilayah anak (parent_id),
+     * konsisten dengan filter wilayah hierarkis pada PBI-05 dan PBI-06.
+     *
+     * @return list<int>
+     */
+    protected function matchingRegionIds(int $regionId): array
+    {
+        $childIds = Region::query()
+            ->where('parent_id', $regionId)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        return array_values(array_unique([$regionId, ...$childIds]));
     }
 
     /**

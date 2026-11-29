@@ -551,6 +551,27 @@ Factory riwayat tidak mengubah status listing. Untuk alur sungguhan pakai `Listi
 - Feature: `tests/Feature/ListingModeration/` (integritas riwayat, aturan tayang, service, pembayaran yang sedang berjalan), `tests/Feature/Admin/ListingModeration*Test.php` (akses, daftar, detail, aksi, riwayat, navigasi), `tests/Feature/View/ListingModerationViewTest.php` (komponen bersama), dan `tests/Unit/Support/RequestIdTest.php`.
 - Dusk: `tests/Browser/ListingModerationTest.php`. Isinya: alur nonaktifkan dan pulihkan beserta efeknya di katalog dan riwayat global, catatan belum tayang, batal di dialog, validasi alasan, tampilan 360px, menu seluler admin, dan filter yang tidak terpotong di layar desktop (1024, 1280, dan 1440px).
 
+## Pengelolaan Status Akun Pengguna (PBI-19)
+
+Admin aktif dapat menangguhkan (`SUSPENDED`) dan mengaktifkan kembali (`ACTIVE`) akun pengguna dengan alasan wajib 5–500 karakter (FR-004). Seluruh aksi berhasil dicatat atomik di `audit_logs` (FR-021), dan penangguhan langsung mencabut seluruh sesi aktif pengguna (`User::revokeAllSessions()`).
+
+- File route: `routes/modules/users.php`, grup `['auth', 'active', 'role:ADMIN']`, prefix `admin`, nama `admin.`.
+  - `GET /admin/users` (`admin.users.index`)
+  - `POST /admin/users/{user}/suspend` (`admin.users.suspend`)
+  - `POST /admin/users/{user}/activate` (`admin.users.activate`)
+- Guard bisnis: admin tidak dapat menangguhkan dirinya sendiri dan admin aktif terakhir tidak dapat ditangguhkan. Pengecekan status dan jumlah admin aktif dilakukan di dalam `DB::transaction()` dengan `lockForUpdate()` untuk mencegah race condition.
+- Tes: `tests/Feature/Admin/UserManagementTest.php`, `tests/Browser/AdminUserManagementTest.php`.
+
+## Catatan Aktivitas Sirkular Pribadi (PBI-20)
+
+Warga aktif melihat ringkasan, grafik 6 bulan terakhir (WIB), dan riwayat item dari pesanan berstatus `Order::STATUS_PAID` miliknya sendiri (sebagai pembeli dan/atau penjual) tanpa akses ke data warga lain (FR-022).
+
+- File route: `routes/modules/circular-activity.php`, grup `['auth', 'active']`.
+  - `GET /aktivitas-sirkular` (`circular-activity.index`)
+- Filter query: `periode` (`all`, `this_month`, `last_3_months`, `this_year`) dan `peran` (`all`, `seller`, `buyer`). Nilai tidak valid atau array kembali ke `all`.
+- Berat `null` tidak dianggap `0 kg`; daftar riwayat memakai snapshot `order_items`, bukan data listing live.
+- Tes: `tests/Feature/CircularActivity/*`, `tests/Browser/CircularActivityBrowserTest.php`.
+
 ## Dashboard Monitoring Admin & Ekspor CSV (PBI-21)
 
 Admin memantau ringkasan operasional platform dan mengekspor laporan agregat dalam format CSV sesuai kebutuhan **FR-022**.
@@ -570,12 +591,12 @@ File `routes/web.php` (untuk `/admin`) dan `routes/modules/monitoring.php` (untu
 - **Anti hitung ganda:** jumlah pesanan lunas dihitung di level pesanan unik (`COUNT(*)` atau `COUNT(DISTINCT order_items.order_id)`).
 - **Listing aktif & pengguna aktif:** memakai `Listing::purchasable()` (otomatis mengecualikan listing `HIDDEN` hasil moderasi PBI-06) dan `User::where('status', UserStatus::Active)`.
 - **Berat tidak diketahui ≠ 0 kg:** item dengan `weight_per_unit_snapshot` bernilai `null` tidak dianggap `0 kg`; bila suatu kelompok tidak memiliki item dengan data berat, nilainya `null` (`Belum terdata` / `Tidak diketahui`).
-- **Resolusi wilayah transaksi:** prioritas `COALESCE(listings.region_id, hubs.region_id, sellers.region_id)`.
-- **Mitigasi CSV Formula Injection & Privasi Data (PII):** seluruh sel CSV melewati `AdminMonitoringService::sanitizeCsvRow()` yang memberi prefix apostrof (`'`) bila diawali `=`, `+`, `-`, `@`, `\t`, `\r`, `\n` (termasuk setelah spasi awal), dan laporan CSV hanya berisi data agregat tanpa nama/email/data pribadi pengguna.
+- **Resolusi wilayah transaksi:** prioritas `COALESCE(listings.region_id, hubs.region_id, sellers.region_id)`. Filter `region_id` mencakup wilayah itu sendiri beserta seluruh wilayah anak (`regions.parent_id`), konsisten dengan PBI-05 dan PBI-06.
+- **Mitigasi CSV Formula Injection & Privasi Data (PII):** seluruh sel CSV melewati `AdminMonitoringService::sanitizeCsvRow()` yang memberi prefix apostrof (`'`) bila diawali `=`, `+`, `-`, `@`, `\t`, `\r`, `\n` (termasuk setelah spasi Unicode, karakter kontrol, atau UTF-8 BOM), dan laporan CSV hanya berisi data agregat tanpa nama/email/data pribadi pengguna.
 
 ### Tes
 
 - Unit: `tests/Unit/Services/AdminMonitoringCsvSanitizerTest.php`.
-- Feature: `tests/Feature/Admin/AdminMonitoringServiceTest.php`, `tests/Feature/Admin/AdminMonitoringDashboardTest.php`, `tests/Feature/Admin/AdminMonitoringCsvExportTest.php`, `tests/Feature/Admin/AdminDashboardTest.php`.
+- Feature: `tests/Feature/Admin/AdminMonitoringServiceTest.php`, `tests/Feature/Admin/AdminMonitoringDashboardTest.php`, `tests/Feature/Admin/AdminMonitoringCsvExportTest.php`, `tests/Feature/Admin/AdminDashboardTest.php`, `tests/Feature/Admin/AdminMonitoringSystemIntegrationTest.php`.
 - Dusk: `tests/Browser/AdminMonitoringBrowserTest.php`.
 

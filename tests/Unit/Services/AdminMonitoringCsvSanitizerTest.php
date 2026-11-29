@@ -24,6 +24,10 @@ class AdminMonitoringCsvSanitizerTest extends TestCase
             'awalan newline' => ["\n=1+1", "'\n=1+1"],
             'spasi sebelum sama dengan' => ['   =IMPORTXML("https://evil.test","//a")', "'   =IMPORTXML(\"https://evil.test\",\"//a\")"],
             'spasi sebelum plus' => ['  +1+1', "'  +1+1"],
+            'utf8 bom sebelum sama dengan' => ["\xEF\xBB\xBF=1+1", "'\xEF\xBB\xBF=1+1"],
+            'vertical tab sebelum sama dengan' => ["\x0B=1+1", "'\x0B=1+1"],
+            'form feed sebelum plus' => ["\x0C+1+1", "'\x0C+1+1"],
+            'nbsp sebelum at' => ["\xC2\xA0@SUM(A1:A2)", "'\xC2\xA0@SUM(A1:A2)"],
         ];
     }
 
@@ -40,6 +44,7 @@ class AdminMonitoringCsvSanitizerTest extends TestCase
         $this->assertSame('0', AdminMonitoringService::sanitizeCsvCell(0));
         $this->assertSame('14200000', AdminMonitoringService::sanitizeCsvCell(14_200_000));
         $this->assertSame('12.5', AdminMonitoringService::sanitizeCsvCell(12.5));
+        $this->assertSame("'-5", AdminMonitoringService::sanitizeCsvCell(-5));
         $this->assertSame('Bandung Kota', AdminMonitoringService::sanitizeCsvCell('Bandung Kota'));
         $this->assertSame('Bank Sampah RW 05 - Dago', AdminMonitoringService::sanitizeCsvCell('Bank Sampah RW 05 - Dago'));
     }

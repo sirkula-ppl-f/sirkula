@@ -27,11 +27,11 @@ class AdminDashboardController extends Controller
 
     public function __invoke(Request $request): View
     {
-        $filters = $this->monitoring->normalizeFilters([
+        $rawFilters = [
             'periode' => $this->queryText($request, 'periode'),
             'region_id' => $this->queryText($request, 'region_id'),
             'hub_id' => $this->queryText($request, 'hub_id'),
-        ]);
+        ];
 
         $stats = [
             'categories_active' => Category::active()->count(),
@@ -44,7 +44,7 @@ class AdminDashboardController extends Controller
             'listings_hidden' => Listing::where('moderation_status', ListingModerationStatus::Hidden->value)->count(),
         ];
 
-        $monitoringData = $this->monitoring->getDashboardData($filters);
+        $monitoringData = $this->monitoring->getDashboardData($rawFilters);
 
         return view('admin.dashboard', [
             'stats' => $stats,
@@ -62,13 +62,13 @@ class AdminDashboardController extends Controller
      */
     public function exportCsv(Request $request): StreamedResponse
     {
-        $filters = $this->monitoring->normalizeFilters([
+        $rawFilters = [
             'periode' => $this->queryText($request, 'periode'),
             'region_id' => $this->queryText($request, 'region_id'),
             'hub_id' => $this->queryText($request, 'hub_id'),
-        ]);
+        ];
 
-        $rows = $this->monitoring->buildCsvRows($filters);
+        $rows = $this->monitoring->buildCsvRows($rawFilters);
 
         $dateStamp = CarbonImmutable::now(AdminMonitoringService::TIMEZONE)->format('Y-m-d');
         $filename = "laporan-monitoring-sirkula-{$dateStamp}.csv";
@@ -81,7 +81,7 @@ class AdminDashboardController extends Controller
             }
 
             foreach ($rows as $row) {
-                fputcsv($handle, $row);
+                fputcsv($handle, $row, ',', '"', '');
             }
 
             fclose($handle);
