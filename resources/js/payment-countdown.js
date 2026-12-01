@@ -46,7 +46,7 @@ export function initPaymentCountdown() {
 
         text.textContent = format(sisa);
     };
-
+    window.addEventListener('pageshow', tick);
     tick();
     timer = setInterval(tick, 1000);
 }
