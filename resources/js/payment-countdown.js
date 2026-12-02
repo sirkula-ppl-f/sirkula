@@ -41,8 +41,6 @@ export function initPaymentCountdown() {
             payButton?.setAttribute('disabled', 'disabled');
             clearInterval(timer);
 
-            wrapper.dataset.expired = 'true';
-
             return;
         }
 

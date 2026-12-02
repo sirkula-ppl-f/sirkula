@@ -6,14 +6,6 @@
  * - <form data-submit-once>: mencegah form terkirim dua kali (klik ganda).
  */
 
-/**
- * Perilaku form yang dipakai ulang di semua halaman (JavaScript murni).
- *
- * - <button data-password-toggle aria-controls="id-input">: tampil/sembunyi kata sandi.
- *   Tombol diberi atribut `hidden` di HTML dan baru dimunculkan di sini, jadi tanpa JS tombol tidak tampil.
- * - <form data-submit-once>: mencegah form terkirim dua kali (klik ganda).
- */
-
 function initPasswordToggles() {
     document.querySelectorAll('[data-password-toggle]').forEach((button) => {
         button.hidden = false;
@@ -71,16 +63,7 @@ function initSubmitOnce() {
             return;
         }
 
-        document.querySelectorAll('form[data-submit-once]').forEach((form) => {
-            const countdownEl = form.querySelector('[data-payment-countdown]');
-            const isExpired = countdownEl && countdownEl.dataset.expired === 'true';
-
-            if (isExpired) {
-                return;
-            }
-
-            setSubmitting(form, false);
-        });
+        document.querySelectorAll('form[data-submit-once]').forEach((form) => setSubmitting(form, false));
     });
 }
 
