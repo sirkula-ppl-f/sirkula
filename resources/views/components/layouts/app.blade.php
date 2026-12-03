@@ -22,6 +22,7 @@
 
             if ($user->hubAssignments()->active()->exists()) {
                 $links[] = ['label' => __('hub-membership.manager_nav', [], 'id'), 'route' => 'manager.hub-memberships.index', 'active' => 'manager.hub-memberships.*', 'dusk' => 'nav-manager-hub-memberships'];
+                $links[] = ['label' => __('listing-verification.nav', [], 'id'), 'route' => 'manager.listing-verification.index', 'active' => 'manager.listing-verification.*', 'dusk' => 'nav-listing-verification'];
             }
         }
         $links[] = ['label' => 'Profil', 'route' => 'profil.edit', 'active' => 'profil.*', 'dusk' => 'nav-profil'];
