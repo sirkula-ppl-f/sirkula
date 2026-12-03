@@ -2,7 +2,11 @@
 
 use App\Http\Controllers\Admin\HubController;
 use App\Http\Controllers\Admin\HubManagerController;
+use App\Http\Controllers\HubDirectoryController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('pusat-komunitas', [HubDirectoryController::class, 'index'])
+    ->name('hubs.index');
 
 Route::middleware(['auth', 'active', 'role:ADMIN'])
     ->prefix('admin')

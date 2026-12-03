@@ -13,6 +13,7 @@
     if ($user) {
         $links[] = ['label' => 'Beranda', 'route' => 'dashboard'];
         $links[] = ['label' => 'Katalog', 'route' => 'catalog.index', 'active' => 'catalog.*', 'dusk' => 'nav-catalog'];
+        $links[] = ['label' => __('hub.directory.nav', [], 'id'), 'route' => 'hubs.index', 'active' => 'hubs.*', 'dusk' => 'nav-hubs-directory'];
 
         if (! $isAdmin) {
             $links[] = ['label' => 'Keranjang', 'route' => 'cart.index', 'active' => 'cart.*', 'dusk' => 'nav-cart'];
@@ -345,6 +346,20 @@
                                         dusk="nav-reference-prices"
                                     >
                                         {{ __('reference-prices.nav.public') }}
+                                    </a>
+                                </li>
+                                <li>
+                                    <a
+                                        href="{{ route('hubs.index') }}"
+                                        @class([
+                                            'block rounded-md px-2 py-2 md:px-1 md:py-0.5',
+                                            'bg-brand-50 text-brand-700 md:bg-transparent md:underline md:underline-offset-4' => request()->routeIs('hubs.*'),
+                                            'text-gray-700 hover:bg-gray-50 hover:text-brand-700 md:hover:bg-transparent' => ! request()->routeIs('hubs.*'),
+                                        ])
+                                        @if (request()->routeIs('hubs.*')) aria-current="page" @endif
+                                        dusk="nav-hubs-directory"
+                                    >
+                                        {{ __('hub.directory.nav', [], 'id') }}
                                     </a>
                                 </li>
                             @endauth
