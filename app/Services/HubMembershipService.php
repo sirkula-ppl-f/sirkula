@@ -85,9 +85,12 @@ class HubMembershipService
 
         return DB::transaction(function () use ($manager, $membership, $decision, $reason) {
             $lockedMembership = HubMembership::query()
-                ->with('hub')
                 ->lockForUpdate()
                 ->findOrFail($membership->id);
+
+            $lockedHub = Hub::query()
+                ->lockForUpdate()
+                ->find($lockedMembership->hub_id);
 
             $assignment = HubManager::query()
                 ->where('hub_id', $lockedMembership->hub_id)
@@ -96,7 +99,7 @@ class HubMembershipService
                 ->lockForUpdate()
                 ->first();
 
-            if (! $assignment || $lockedMembership->hub?->status !== 'ACTIVE') {
+            if (! $assignment || $lockedHub?->status !== 'ACTIVE') {
                 throw new AuthorizationException;
             }
 
