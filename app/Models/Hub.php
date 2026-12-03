@@ -27,6 +27,11 @@ class Hub extends Model
         return $this->hasMany(HubManager::class);
     }
 
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(HubMembership::class);
+    }
+
     public function scopeActive($query)
     {
         return $query->where('status', 'ACTIVE');
