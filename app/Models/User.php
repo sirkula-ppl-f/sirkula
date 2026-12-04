@@ -33,6 +33,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Pengajuan dan keanggotaan pengguna pada Hub komunitas.
+     */
+    public function hubMemberships(): HasMany
+    {
+        return $this->hasMany(HubMembership::class);
+    }
+
+    /**
      * Nilai default model, disamakan dengan default kolom di database.
      *
      * @var array<string, mixed>
