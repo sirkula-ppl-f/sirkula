@@ -20,10 +20,10 @@ class HubMembershipApprovedNotification extends Notification
     public function toArray(object $notifiable): array
     {
         return [
-            'type'    => 'hub_membership_approved',
-            'title'   => 'Keanggotaan hub disetujui',
+            'type' => 'hub_membership_approved',
+            'title' => 'Keanggotaan hub disetujui',
             'message' => "Kamu sekarang anggota {$this->hub->name}.",
-            'url'     => route('notifications.index'),
+            'url' => route('notifications.index'),
         ];
     }
 }

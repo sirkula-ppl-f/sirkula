@@ -20,10 +20,10 @@ class PaymentPaidNotification extends Notification
     public function toArray(object $notifiable): array
     {
         return [
-            'type'    => 'payment_paid',
-            'title'   => 'Pembayaran lunas',
+            'type' => 'payment_paid',
+            'title' => 'Pembayaran lunas',
             'message' => "Pesanan {$this->order->order_number} telah dibayar.",
-            'url'     => route('notifications.index'),
+            'url' => route('notifications.index'),
         ];
     }
 }
