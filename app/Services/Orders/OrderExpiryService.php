@@ -35,12 +35,12 @@ class OrderExpiryService
                 }
 
                 $order->update(['status' => Order::STATUS_EXPIRED]);
+                $this->stock->release($order);
 
                 return true;
             });
 
             if ($expired) {
-                $this->stock->release(Order::query()->findOrFail($id));
                 $count++;
             }
         }

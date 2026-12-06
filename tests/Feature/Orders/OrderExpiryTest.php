@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
 use App\Services\Orders\OrderExpiryService;
+use App\Services\Orders\OrderStockService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -107,5 +108,25 @@ class OrderExpiryTest extends TestCase
         $this->artisan('orders:expire')
             ->expectsOutput('Pesanan kedaluwarsa: 1')
             ->assertSuccessful();
+    }
+
+    public function test_gagal_melepas_stok_membatalkan_perubahan_status(): void
+    {
+        [$order] = $this->pesanan(stokTersisa: 3, jumlahDibeli: 2, expiresAt: now()->subMinute());
+
+        $this->app->instance(OrderStockService::class, new class extends OrderStockService
+        {
+            public function release(Order $order): bool
+            {
+                throw new \RuntimeException('gagal');
+            }
+        });
+
+        try {
+            app(OrderExpiryService::class)->expireDue();
+        } catch (\RuntimeException) {
+        }
+
+        $this->assertSame(Order::STATUS_PENDING_PAYMENT, $order->fresh()->status);
     }
 }
