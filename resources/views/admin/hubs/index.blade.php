@@ -2,17 +2,14 @@
     <div class="mx-auto max-w-7xl space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-bold text-gray-900">
-                    {{ __('hub.index.title', [], 'id') }}
-                </h1>
-                <p class="mt-1 text-sm text-gray-600">
+                <p class="text-sm text-gray-600">
                     {{ __('hub.index.description', [], 'id') }}
                 </p>
             </div>
 
             <a
                 href="{{ route('admin.hubs.create') }}"
-                class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
             >
                 {{ __('hub.index.add_button', [], 'id') }}
             </a>
@@ -92,7 +89,7 @@
                                     <div class="flex flex-wrap gap-3">
                                         <a
                                             href="{{ route('admin.hubs.show', $hub) }}"
-                                            class="text-blue-600 hover:underline"
+                                            class="font-medium text-brand-700 underline-offset-4 hover:text-brand-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
                                         >
                                             {{ __('hub.index.detail_button', [], 'id') }}
                                         </a>

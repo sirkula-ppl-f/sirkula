@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
+use App\Http\Controllers\Admin\Concerns\ListsMasterData;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\User;
@@ -14,10 +15,12 @@ use Illuminate\View\View;
 
 class UserController extends Controller
 {
+    use ListsMasterData;
+
     /**
      * Menampilkan daftar pengguna dengan filter dan pencarian sederhana.
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         $query = User::query();
 
@@ -44,6 +47,10 @@ class UserController extends Controller
 
         // Ambil data dengan pagination (10 user per halaman)
         $users = $query->latest()->paginate(10)->withQueryString();
+
+        if ($redirect = $this->redirectIfPageEmpty($request, $users)) {
+            return $redirect;
+        }
 
         $activeAdminCount = User::query()
             ->where('role', UserRole::Admin)
@@ -74,44 +81,56 @@ class UserController extends Controller
             return back()->with('error', 'Anda tidak dapat menangguhkan akun Anda sendiri.');
         }
 
-        // 3. Guard: Tidak boleh men-suspend Admin aktif terakhir di sistem (FR-004)
-        if ($user->isAdmin()) {
-            $activeAdminCount = User::query()
-                ->where('role', UserRole::Admin)
-                ->where('status', UserStatus::Active)
-                ->count();
+        // 3. Guard & eksekusi atomik dengan lock untuk mencegah race condition (FR-004, FR-021)
+        $error = DB::transaction(function () use ($request, $user, $validated): ?string {
+            $lockedTarget = User::query()
+                ->whereKey($user->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            if ($activeAdminCount <= 1) {
-                return back()->with('error', 'Tidak dapat menangguhkan admin aktif terakhir di sistem.');
+            // Guard: Tidak boleh men-suspend Admin aktif terakhir di sistem (FR-004)
+            if ($lockedTarget->isAdmin()) {
+                $activeAdminIds = User::query()
+                    ->where('role', UserRole::Admin)
+                    ->where('status', UserStatus::Active)
+                    ->lockForUpdate()
+                    ->pluck('id');
+
+                if ($activeAdminIds->count() <= 1 && $activeAdminIds->contains($lockedTarget->id)) {
+                    return 'Tidak dapat menangguhkan admin aktif terakhir di sistem.';
+                }
             }
-        }
 
-        // 4. Cek jika akun sudah dalam keadaan ditangguhkan
-        if ($user->status === UserStatus::Suspended) {
-            return back()->with('error', 'Akun pengguna ini sudah dalam status ditangguhkan.');
-        }
+            // Cek jika akun sudah dalam keadaan ditangguhkan
+            if ($lockedTarget->status === UserStatus::Suspended) {
+                return 'Akun pengguna ini sudah dalam status ditangguhkan.';
+            }
 
-        // 5. Eksekusi penangguhan, pencabutan sesi, dan pencatatan audit log
-        DB::transaction(function () use ($request, $user, $validated) {
             // Ubah status akun menjadi SUSPENDED
-            $user->forceFill(['status' => UserStatus::Suspended])->save();
+            $lockedTarget->forceFill(['status' => UserStatus::Suspended])->save();
 
             // Cabut seluruh sesi aktif user seketika di semua perangkat (FR-004)
-            $user->revokeAllSessions();
+            $lockedTarget->revokeAllSessions();
 
             // Catat ke audit log (FR-021)
             AuditLog::create([
                 'user_id' => $request->user()->id,
                 'action' => 'USER_SUSPENDED',
                 'entity_type' => User::class,
-                'entity_id' => $user->id,
+                'entity_id' => $lockedTarget->id,
                 'result' => 'SUCCESS',
                 'reason' => $validated['reason'],
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
                 'created_at' => now(),
             ]);
+
+            return null;
         });
+
+        if ($error !== null) {
+            return back()->with('error', $error);
+        }
 
         return back()->with('success', "Akun pengguna {$user->name} berhasil ditangguhkan.");
     }
@@ -131,28 +150,39 @@ class UserController extends Controller
             'reason.max' => 'Alasan pengaktifan maksimal 500 karakter.',
         ]);
 
-        // Cek jika akun sudah berstatus aktif
-        if ($user->status === UserStatus::Active) {
-            return back()->with('error', 'Akun pengguna ini sudah berstatus aktif.');
-        }
+        $error = DB::transaction(function () use ($request, $user, $validated): ?string {
+            $lockedTarget = User::query()
+                ->whereKey($user->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        DB::transaction(function () use ($request, $user, $validated) {
+            // Cek jika akun sudah berstatus aktif
+            if ($lockedTarget->status === UserStatus::Active) {
+                return 'Akun pengguna ini sudah berstatus aktif.';
+            }
+
             // Ubah status akun kembali menjadi ACTIVE
-            $user->forceFill(['status' => UserStatus::Active])->save();
+            $lockedTarget->forceFill(['status' => UserStatus::Active])->save();
 
             // Catat pengaktifan ke audit log (FR-021)
             AuditLog::create([
                 'user_id' => $request->user()->id,
                 'action' => 'USER_ACTIVATED',
                 'entity_type' => User::class,
-                'entity_id' => $user->id,
+                'entity_id' => $lockedTarget->id,
                 'result' => 'SUCCESS',
                 'reason' => $validated['reason'],
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
                 'created_at' => now(),
             ]);
+
+            return null;
         });
+
+        if ($error !== null) {
+            return back()->with('error', $error);
+        }
 
         return back()->with('success', "Akun pengguna {$user->name} berhasil diaktifkan kembali.");
     }

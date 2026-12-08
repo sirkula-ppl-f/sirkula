@@ -1,11 +1,8 @@
-<x-layouts.app :title="__('hub.show.title', [], 'id')">
+<x-layouts.app :title="$hub->name">
     <div class="mx-auto max-w-5xl space-y-6">
         {{-- Header --}}
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-bold text-gray-900">
-                    {{ $hub->name }}
-                </h1>
                 <p class="text-sm text-gray-500">
                     {{ __('hub.show.description', [], 'id') }}
                 </p>

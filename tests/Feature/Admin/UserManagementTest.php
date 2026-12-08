@@ -245,4 +245,69 @@ class UserManagementTest extends TestCase
 
         $this->assertSame(0, AuditLog::count());
     }
+
+    public function test_batas_panjang_alasan_4_5_500_dan_501_karakter(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $warga = User::factory()->create();
+
+        // 4 karakter -> ditolak
+        $this->actingAs($admin)
+            ->post(route('admin.users.suspend', $warga), ['reason' => str_repeat('a', 4)])
+            ->assertSessionHasErrors('reason');
+        $this->assertSame(UserStatus::Active, $warga->fresh()->status);
+
+        // 501 karakter -> ditolak
+        $this->actingAs($admin)
+            ->post(route('admin.users.suspend', $warga), ['reason' => str_repeat('a', 501)])
+            ->assertSessionHasErrors('reason');
+        $this->assertSame(UserStatus::Active, $warga->fresh()->status);
+
+        // Tepat 5 karakter -> diterima
+        $this->actingAs($admin)
+            ->post(route('admin.users.suspend', $warga), ['reason' => str_repeat('a', 5)])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success');
+        $this->assertSame(UserStatus::Suspended, $warga->fresh()->status);
+
+        // Tepat 500 karakter saat activate -> diterima
+        $this->actingAs($admin)
+            ->post(route('admin.users.activate', $warga), ['reason' => str_repeat('b', 500)])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success');
+        $this->assertSame(UserStatus::Active, $warga->fresh()->status);
+    }
+
+    public function test_admin_ditangguhkan_tidak_bisa_mengakses_pengelolaan_pengguna(): void
+    {
+        $suspendedAdmin = User::factory()->admin()->suspended()->create();
+        $target = User::factory()->create();
+
+        $this->actingAs($suspendedAdmin)
+            ->get(route('admin.users.index'))
+            ->assertRedirect(route('login'));
+
+        $this->actingAs($suspendedAdmin)
+            ->post(route('admin.users.suspend', $target), ['reason' => 'Percobaan admin suspended'])
+            ->assertRedirect(route('login'));
+    }
+
+    public function test_pencarian_mengescape_wildcard_like_dan_halaman_kosong_diarahkan_ke_halaman_terakhir(): void
+    {
+        $admin = User::factory()->admin()->create(['name' => 'Admin Utama']);
+        User::factory()->create(['name' => 'Toko 100% Hijau', 'email' => 'toko100@sirkula.test']);
+        User::factory()->create(['name' => 'Toko 1000 Hijau', 'email' => 'toko1000@sirkula.test']);
+
+        // Wildcard '%' harus dicocokkan literal, bukan mencocokkan '1000'
+        $this->actingAs($admin)
+            ->get(route('admin.users.index', ['search' => '100%']))
+            ->assertOk()
+            ->assertSee('Toko 100% Hijau')
+            ->assertDontSee('Toko 1000 Hijau');
+
+        // Halaman di luar jangkauan diarahkan ke halaman terakhir yang berisi
+        $this->actingAs($admin)
+            ->get(route('admin.users.index', ['page' => 99]))
+            ->assertRedirect(route('admin.users.index', ['page' => 1]));
+    }
 }

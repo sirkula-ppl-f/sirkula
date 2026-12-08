@@ -30,6 +30,14 @@ final class IndonesianFormat
     }
 
     /**
+     * "12,5 kg" (tanpa nol berlebih di belakang koma).
+     */
+    public static function weightKg(float $kg): string
+    {
+        return rtrim(rtrim(number_format($kg, 2, ',', '.'), '0'), ',').' kg';
+    }
+
+    /**
      * "8 Nov 2026". Tanggal dipakai apa adanya, tanpa pindah zona waktu.
      */
     public static function date(CarbonInterface $date): string

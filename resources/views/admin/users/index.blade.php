@@ -232,7 +232,9 @@
                 $selActionUrl = $selActive
                     ? route('admin.users.suspend', $selectedUser)
                     : route('admin.users.activate', $selectedUser);
-                $hasReasonError = $errors->has('reason');
+                $flashedUserId = session('selected_user_id');
+                $isErrorForSelectedUser = $flashedUserId === null || (int) $flashedUserId === (int) $selectedUser->id;
+                $hasReasonError = $isErrorForSelectedUser && $errors->has('reason');
             @endphp
 
             <aside
@@ -306,14 +308,14 @@
                                 maxlength="500"
                                 placeholder="Wajib diisi (minimal 5 karakter)"
                                 dusk="reason-input"
-                                @if ($hasReasonError) aria-invalid="true" aria-describedby="reason-error" @endif
+                                @if ($hasReasonError) autofocus aria-invalid="true" aria-describedby="reason-error" @endif
                                 @disabled(! $selCanModify)
                                 @class([
                                     'block w-full rounded-md border bg-white px-3 py-2 text-base shadow-sm placeholder:text-gray-400 disabled:cursor-not-allowed disabled:bg-gray-100',
                                     'border-red-600' => $hasReasonError,
                                     'border-gray-300 focus:border-brand-600' => ! $hasReasonError,
                                 ])
-                            >{{ old('reason') }}</textarea>
+                            >{{ $isErrorForSelectedUser ? old('reason') : '' }}</textarea>
 
                             <p
                                 id="reason-error"
@@ -323,7 +325,7 @@
                                     'text-sm text-red-700',
                                     'hidden' => ! $hasReasonError,
                                 ])
-                            >{{ $errors->first('reason') }}</p>
+                            >{{ $hasReasonError ? $errors->first('reason') : '' }}</p>
                         </div>
 
                         <button

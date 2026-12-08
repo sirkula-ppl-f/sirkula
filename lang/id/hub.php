@@ -1,6 +1,15 @@
 <?php
 
 return [
+    'directory' => [
+        'title' => 'Direktori Hub',
+        'description' => 'Temukan Hub komunitas aktif beserta wilayah dan alamat publiknya.',
+        'empty' => 'Belum ada Hub aktif.',
+        'empty_description' => 'Hub komunitas yang tersedia akan ditampilkan di halaman ini.',
+        'region_unavailable' => 'Wilayah belum tersedia',
+        'nav' => 'Direktori Hub',
+    ],
+
     'index' => [
         'title' => 'Manajemen Hub',
         'description' => 'Kelola Hub komunitas Sirkula.',
