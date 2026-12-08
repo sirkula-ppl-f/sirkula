@@ -73,4 +73,20 @@ class Listing extends Model
     {
         return $this->hasMany(ListingImage::class);
     }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'weight_per_lot_kg' => 'decimal:2',
+        ];
+    }
+
+    /** @return BelongsTo<Material, $this> */
+    public function material(): BelongsTo
+    {
+        return $this->belongsTo(Material::class);
+    }
 }

@@ -9,6 +9,9 @@
 
     if ($user) {
         $links[] = ['label' => 'Beranda', 'route' => 'dashboard'];
+        if (! $user->isAdmin()) {
+            $links[] = ['label' => 'Listing Saya', 'route' => 'listings.index', 'active' => 'listings.*'];
+        }
         $links[] = ['label' => 'Keranjang', 'route' => 'cart.index'];
         $links[] = ['label' => 'Profil', 'route' => 'profil.edit', 'active' => 'profil.*', 'dusk' => 'nav-profil'];
         $links[] = ['label' => __('reference-prices.nav.public'), 'route' => 'reference-prices.index', 'active' => 'reference-prices.*', 'dusk' => 'nav-reference-prices'];

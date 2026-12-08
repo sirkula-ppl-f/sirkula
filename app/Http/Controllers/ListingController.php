@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ItemCondition;
 use App\Enums\ListingType;
 use App\Http\Requests\StoreListingRequest;
+use App\Http\Requests\UpdateListingRequest;
 use App\Models\Category;
 use App\Models\Hub;
 use App\Models\Listing;
@@ -19,6 +20,93 @@ use Intervention\Image\ImageManager;
 
 class ListingController extends Controller
 {
+    public function index()
+    {
+        $semua = Listing::where('user_id', Auth::id())->latest('updated_at')->get()
+            ->each(fn (Listing $l) => $l->tab = match (true) {
+                $l->publish_status === 'ARCHIVED' => 'arsip',
+                $l->review_status === 'DRAFT' => 'draf',
+                $l->review_status === 'PENDING_REVIEW' => 'menunggu',
+                $l->review_status === 'REJECTED' => 'ditolak',
+                default => 'tayang',
+            });
+
+        $filter = (string) request('status');
+        $listings = $filter ? $semua->where('tab', $filter) : $semua;
+        $jumlah = $semua->countBy('tab');
+        $total = $semua->count();
+        $namaHub = Hub::pluck('name', 'id');
+
+        return view('listings.index', compact('listings', 'filter', 'jumlah', 'total', 'namaHub'));
+    }
+
+    public function edit(Listing $listing)
+    {
+        $this->pastikanBisaDiubah($listing);
+
+        // create() sudah menyiapkan hubs, categories, dll.
+        return $this->create()->with('listing', $listing);
+    }
+
+    public function update(UpdateListingRequest $request, Listing $listing)
+    {
+        $this->pastikanBisaDiubah($listing);
+
+        $listing->update([
+            'title' => $request->judul,
+            'category_id' => $request->kategori_id,
+            'item_condition' => $request->kondisi,
+            'price' => $request->harga,
+            'stock' => $request->stok,
+            'hub_id' => $request->hub_id,
+            'region_id' => $request->wilayah_id,
+            'description' => $request->deskripsi,
+            'review_status' => $request->action === 'draft' ? 'DRAFT' : 'PENDING_REVIEW',
+        ]);
+
+        // Kalau ada foto baru, semua foto lama diganti
+        if ($request->hasFile('fotos')) {
+            $lama = $listing->images()->pluck('path_foto')->all();
+            $listing->images()->delete();
+            $this->simpanFoto($listing, $request->file('fotos'));
+            Storage::disk('public')->delete($lama);
+        }
+
+        return redirect()->route('listings.index')->with('status', 'Listing diperbarui.');
+    }
+
+    public function ajukan(Listing $listing)
+    {
+        abort_unless($listing->user_id === Auth::id() && $listing->review_status === 'DRAFT'
+            && $listing->publish_status !== 'ARCHIVED', 403);
+
+        if (! Hub::active()->whereKey($listing->hub_id)->exists()) {
+            return redirect()->route('listings.edit', $listing)->with('status', 'Hub tidak aktif, pilih Hub lain.');
+        }
+
+        $listing->update(['review_status' => 'PENDING_REVIEW']);
+
+        return redirect()->route('listings.index')->with('status', 'Listing diajukan ke Hub.');
+    }
+
+    public function archive(Listing $listing)
+    {
+        abort_unless($listing->user_id === Auth::id(), 403);
+        $listing->update(['publish_status' => 'ARCHIVED']);
+
+        return redirect()->route('listings.index')->with('status', 'Listing diarsipkan.');
+    }
+
+    private function pastikanBisaDiubah(Listing $listing): void
+    {
+        abort_unless(
+            $listing->user_id === Auth::id()
+            && in_array($listing->review_status, ['DRAFT', 'REJECTED'])
+            && $listing->publish_status !== 'ARCHIVED',
+            403
+        );
+    }
+
     public function create()
     {
         // TODO: ganti ke hub dengan keanggotaan APPROVED setelah PBI-02 merge
@@ -56,22 +144,7 @@ class ListingController extends Controller
                 'review_status' => $statusListing,
             ]);
 
-            $manager = ImageManager::usingDriver(Driver::class);
-
-            foreach ($request->file('fotos', []) as $index => $file) {
-                $path = 'listings/'.Str::random(40).'.jpg';
-
-                // Re-encode: metadata lokasi (EXIF) ikut terhapus
-                $encoded = $manager->decode($file)
-                    ->encodeUsingFormat(Format::JPEG, quality: 90);
-
-                Storage::disk('public')->put($path, (string) $encoded);
-
-                $listing->images()->create([
-                    'path_foto' => $path,
-                    'is_primary' => $index === 0,
-                ]);
-            }
+            $this->simpanFoto($listing, $request->file('fotos', []));
         });
 
         $pesanSukses = $statusListing === 'DRAFT'
@@ -79,5 +152,25 @@ class ListingController extends Controller
             : 'Listing berhasil dibuat dan sedang menunggu verifikasi Hub.';
 
         return redirect()->route('listings.create')->with('success', $pesanSukses);
+    }
+
+    private function simpanFoto(Listing $listing, array $files): void
+    {
+        $manager = ImageManager::usingDriver(Driver::class);
+
+        foreach ($files as $index => $file) {
+            $path = 'listings/'.Str::random(40).'.jpg';
+
+            // Re-encode: metadata lokasi (EXIF) ikut terhapus
+            $encoded = $manager->decode($file)
+                ->encodeUsingFormat(Format::JPEG, quality: 90);
+
+            Storage::disk('public')->put($path, (string) $encoded);
+
+            $listing->images()->create([
+                'path_foto' => $path,
+                'is_primary' => $index === 0,
+            ]);
+        }
     }
 }
