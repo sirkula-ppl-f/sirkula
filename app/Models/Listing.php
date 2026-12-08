@@ -140,7 +140,7 @@ class Listing extends Model
         return $this->hasMany(ListingImage::class);
     }
 
-       /**
+    /**
      * Riwayat moderasi admin (PBI-06), terbaru di atas.
      *
      * @return HasMany<ListingModeration, $this>
