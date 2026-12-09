@@ -52,6 +52,7 @@ class Listing extends Model
     {
         return [
             'moderation_status' => ListingModerationStatus::class,
+            'weight_per_lot_kg' => 'decimal:2',
         ];
     }
 

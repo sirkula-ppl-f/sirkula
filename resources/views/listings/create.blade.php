@@ -1,12 +1,16 @@
+@php
+    $listing ??= null;
+@endphp
+
 <x-layouts.app>
     <div class="min-h-screen bg-[#F9FAFB] py-8">
         <div class="max-w-6xl mx-auto px-4">
             <!-- Link Kembali -->
-            <a href="{{ route('dashboard') }}" class="text-[#059669] font-medium mb-4 inline-flex items-center hover:underline">
+            <a href="{{ route('listings.index') }}" class="text-[#059669] font-medium mb-4 inline-flex items-center hover:underline">
                 &larr; Kembali ke Listing Saya
             </a>
 
-            <h1 class="text-3xl font-bold text-gray-900 mb-8">Buat Listing Baru</h1>
+            <h1 class="text-3xl font-bold text-gray-900 mb-8">{{ $listing ? 'Ubah Listing' : 'Buat Listing Baru' }}</h1>
 
             @if(session('success'))
                 <div class="mb-6 p-4 bg-green-50 text-green-700 border border-green-200 rounded-lg">
@@ -14,12 +18,13 @@
                 </div>
             @endif
 
-            <form action="{{ route('listings.store') }}" method="POST" enctype="multipart/form-data" class="flex flex-col lg:flex-row gap-6">
+            <form action="{{ $listing ? route('listings.update', $listing) : route('listings.store') }}" method="POST" enctype="multipart/form-data" class="grid gap-6 lg:grid-cols-3 lg:items-start"
                 @csrf
+                @if ($listing)
+                    @method('PUT')
+                @endif
 
-                <!-- KARTU KIRI: FORM UTAMA -->
-                <div class="flex-1 bg-white p-8 rounded-xl shadow-sm border border-gray-200">
-
+                <div class="lg:col-span-3 rounded-xl border border-gray-200 bg-white p-6">
                     <!-- Tipe Listing -->
                     <div class="mb-6">
                         <label class="block text-sm font-bold text-gray-800 mb-3">Tipe listing</label>
@@ -32,23 +37,29 @@
                             </label>
                         </div>
                     </div>
+                </div>
+
+                <!-- KARTU KIRI: FORM UTAMA -->
+                <div class="lg:col-span-2 bg-white p-8 rounded-xl shadow-sm border border-gray-200">
+
+
 
                     <!-- Judul Listing -->
                     <div class="mb-6">
                         <label for="judul" class="block text-sm font-bold text-gray-800 mb-2">Judul listing</label>
-                        <input type="text" name="judul" id="judul" value="{{ old('judul') }}" placeholder="Sepeda Lipat Bekas"
+                        <input type="text" name="judul" id="judul" value="{{ old('judul', $listing?->title) }}" placeholder="Sepeda Lipat Bekas"
                                class="w-full rounded-lg border-gray-300 shadow-sm focus:border-[#059669] focus:ring-[#059669] px-4 py-2.5">
                         @error('judul') <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div class="space-y-6 mb-6">
                         <!-- Kategori -->
                         <div>
                             <label for="kategori_id" class="block text-sm font-bold text-gray-800 mb-2">Kategori</label>
                             <select name="kategori_id" id="kategori_id" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-[#059669] focus:ring-[#059669] px-4 py-2.5">
                                 <option value="">Pilih Kategori</option>
                                 @foreach($categories as $kategori)
-                                    <option value="{{ $kategori->id }}" {{ old('kategori_id') == $kategori->id ? 'selected' : '' }}>
+                                    <option value="{{ $kategori->id }}" {{ old('kategori_id', $listing?->category_id) == $kategori->id ? 'selected' : '' }}>
                                         {{ $kategori->name }}
                                     </option>
                                 @endforeach
@@ -62,7 +73,7 @@
                             <select name="kondisi" id="kondisi" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-[#059669] focus:ring-[#059669] px-4 py-2.5">
                                 <option value="">Pilih Kondisi</option>
                                 @foreach($conditions as $kondisi)
-                                    <option value="{{ $kondisi->value }}" {{ old('kondisi') === $kondisi->value ? 'selected' : '' }}>{{ $kondisi->label() }}</option>
+                                    <option value="{{ $kondisi->value }}" {{ old('kondisi', $listing?->item_condition) === $kondisi->value ? 'selected' : '' }}>{{ $kondisi->label() }}</option>
                                 @endforeach
                             </select>
                             @error('kondisi') <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> @enderror
@@ -74,29 +85,29 @@
                         <div>
                             <label for="harga_tampil" class="block text-sm font-bold text-gray-800 mb-2">Harga (Rp)</label>
                             <input type="text" inputmode="numeric" id="harga_tampil" autocomplete="off" placeholder="850.000"
-                                value="{{ old('harga') !== null ? number_format((int) old('harga'), 0, ',', '.') : '' }}"
+                                value="{{ old('harga', $listing?->price) !== null ? number_format((int) old('harga', $listing?->price), 0, ',', '.') : '' }}"
                                 class="w-full rounded-lg border-gray-300 shadow-sm focus:border-[#059669] focus:ring-[#059669] px-4 py-2.5">
-                            <input type="hidden" name="harga" id="harga" value="{{ old('harga') }}">
+                           <input type="hidden" name="harga" id="harga" value="{{ old('harga', $listing?->price) }}">
                             @error('harga') <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                         </div>
 
                         <!-- Stok -->
                         <div>
                             <label for="stok" class="block text-sm font-bold text-gray-800 mb-2">Stok</label>
-                            <input type="number" name="stok" id="stok" value="{{ old('stok', 1) }}" min="1"
+                            <input type="number" name="stok" id="stok" value="{{ old('stok', $listing?->stock ?? 1) }}" min="1"
                                    class="w-full rounded-lg border-gray-300 shadow-sm focus:border-[#059669] focus:ring-[#059669] px-4 py-2.5">
                             @error('stok') <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div class="space-y-6 mb-6">
                         <!-- Wilayah (Di Kiri) -->
                         <div>
                             <label for="wilayah_id" class="block text-sm font-bold text-gray-800 mb-2">Wilayah</label>
                             <select name="wilayah_id" id="wilayah_id" class="w-full rounded-lg border-gray-300 shadow-sm focus:border-[#059669] focus:ring-[#059669] px-4 py-2.5">
                                 <option value="">Pilih Wilayah</option>
                                 @foreach($regions as $region)
-                                    <option value="{{ $region->id }}" {{ old('wilayah_id') == $region->id ? 'selected' : '' }}>
+                                    <option value="{{ $region->id }}" {{ old('wilayah_id', $listing?->region_id) == $region->id ? 'selected' : '' }}>
                                         {{ $region->name }}
                                     </option>
                                 @endforeach
@@ -118,7 +129,7 @@
                     <div class="mb-6">
                         <label for="deskripsi" class="block text-sm font-bold text-gray-800 mb-2">Deskripsi</label>
                         <textarea name="deskripsi" id="deskripsi" rows="3" placeholder="Sepeda lipat 16 inci, rem dan rantai normal..."
-                                  class="w-full rounded-lg border-gray-300 shadow-sm focus:border-[#059669] focus:ring-[#059669] px-4 py-2.5">{{ old('deskripsi') }}</textarea>
+                                  class="w-full rounded-lg border-gray-300 shadow-sm focus:border-[#059669] focus:ring-[#059669] px-4 py-2.5">{{ old('deskripsi', $listing?->description) }}</textarea>
                         @error('deskripsi') <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                     </div>
 
@@ -134,38 +145,43 @@
                             </button>
                         </div>
                         <p class="text-xs text-gray-500 mt-3">JPEG/PNG, maks 2 MB. Metadata lokasi dihapus otomatis.</p>
+                        @if ($listing)
+                            <p class="text-xs text-amber-700 mt-1">Kosongkan kalau tidak ingin ganti foto. Foto baru akan menggantikan semua foto lama.</p>
+                        @endif
 
-                        <!-- Input File Asli (Disembunyikan) -->
+                                                <!-- Input File Asli (Disembunyikan) -->
                         <input type="file" id="fotos" name="fotos[]" multiple accept="image/jpeg,image/png" class="hidden">
 
                         @error('fotos') <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> @enderror
                         @error('fotos.*') <span class="text-red-500 text-xs mt-1 block">{{ $message }}</span> @enderror
-                    </div>
-                </div>
+                    </div>  {{-- penutup bagian foto --}}
 
-                <!-- KARTU KANAN: PANDUAN & TOMBOL SUBMIT -->
-                <div class="w-full lg:w-[340px]">
-                    <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-                        <!-- Panduan -->
-                        <div class="bg-[#eefcf4] p-5 rounded-lg border border-[#c1f0d3] mb-6">
-                            <h3 class="text-[#059669] font-bold mb-2">Panduan: Barang Bekas</h3>
-                            <p class="text-sm text-[#065f46] leading-relaxed">
-                                Jelaskan kondisi apa adanya, termasuk cacat. Foto yang jelas mempercepat verifikasi hub.
-                            </p>
-                        </div>
-
-                        <!-- Tombol -->
-                        <div class="flex flex-col gap-3">
-                            <button type="submit" name="action" value="submit" class="w-full py-2.5 bg-[#059669] text-white font-semibold rounded-lg hover:bg-[#047857] transition shadow-sm">
+                    <!-- Tombol -->
+                    <div class="mt-6 flex flex-row-reverse justify-end gap-3">
+                            <button type="submit" name="action" value="submit" class="px-5 py-2.5 bg-[#059669] text-white font-semibold rounded-lg hover:bg-[#047857] transition shadow-sm">
                                 Ajukan ke Hub
                             </button>
-
-                            <button type="submit" name="action" value="draft" class="w-full py-2.5 bg-white text-gray-800 font-semibold rounded-lg border border-gray-300 hover:bg-gray-50 transition shadow-sm">
+                            <button type="submit" name="action" value="draft" class="px-5 py-2.5 bg-white text-gray-800 font-semibold rounded-lg border border-gray-300 hover:bg-gray-50 transition shadow-sm">
                                 Simpan sebagai Draf
                             </button>
                         </div>
                     </div>
-                </div>
+
+                    {{-- penutup kartu kiri --}}
+                    <aside class="rounded-xl border border-gray-200 bg-white p-6">
+                    <h2 class="text-lg font-bold">Panduan membuat listing</h2>
+                    <ol class="mt-3 list-decimal space-y-2 pl-4 text-sm text-gray-600">
+                        <li>Gunakan judul yang jelas dan spesifik.</li>
+                        <li>Cantumkan kondisi dan jumlah stok yang benar.</li>
+                        <li>Unggah foto asli yang memperlihatkan produk.</li>
+                        <li>Pilih Hub aktif di wilayahmu.</li>
+                    </ol>
+                    <div class="mt-4"><x-guide-tip placement="listing_form" /></div>
+                    <hr class="my-4 border-gray-200">
+                    <h3 class="font-bold">Harga acuan material</h3>
+                    <p class="mt-2 text-sm text-gray-600">Hanya sebagai pembanding. Harga jual tetap ditentukan penjual.</p>
+                    <a href="{{ route('reference-prices.index') }}" class="mt-3 inline-block rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-brand-700">Lihat Harga Acuan</a>
+                </aside>
             </form>
         </div>
     </div>
@@ -249,7 +265,7 @@
             // 2. FILTER HUB BERDASARKAN WILAYAH
             // =====================================================
             const allHubs = @json($hubs);
-            const oldHubId = @json((string) old('hub_id'));
+            const oldHubId = @json((string) old('hub_id', $listing?->hub_id));
 
             const wilayahSelect = document.getElementById('wilayah_id');
             const hubSelect = document.getElementById('hub_id');
