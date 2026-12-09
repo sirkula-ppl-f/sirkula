@@ -6,11 +6,13 @@ use App\Models\Hub;
 use App\Models\Region;
 use Illuminate\Database\Seeder;
 
-// Data hub fiktif untuk pengujian, maksimal 5 hub aktif per wilayah
 class HubDemoSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->isLocal()) {
+            return;
+        }
         $keterangan = 'Data contoh untuk pengujian, bukan hub sungguhan.';
 
         $kota = [

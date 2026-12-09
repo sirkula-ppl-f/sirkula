@@ -101,7 +101,7 @@ class ListingController extends Controller
     {
         abort_unless(
             $listing->user_id === Auth::id()
-            && in_array($listing->review_status, ['DRAFT', 'REJECTED'])
+            && in_array($listing->review_status, ['DRAFT', 'REJECTED', 'APPROVED'])
             && $listing->publish_status !== 'ARCHIVED',
             403
         );
