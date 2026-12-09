@@ -10,7 +10,11 @@ class HubDemoSeeder extends Seeder
 {
     public function run(): void
     {
-        if (app()->isLocal()) {
+        $host = config('database.connections.'.config('database.default').'.host');
+
+        if (! in_array($host, ['127.0.0.1', 'localhost', '::1'], true)) {
+            $this->command?->error("HubDemoSeeder dibatalkan: DB host '{$host}' bukan lokal.");
+
             return;
         }
         $keterangan = 'Data contoh untuk pengujian, bukan hub sungguhan.';
