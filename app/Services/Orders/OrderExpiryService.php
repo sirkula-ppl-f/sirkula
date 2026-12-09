@@ -3,6 +3,7 @@
 namespace App\Services\Orders;
 
 use App\Models\Order;
+use App\Services\OrderStatusHistoryService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -10,7 +11,10 @@ use Illuminate\Support\Facades\DB;
  */
 class OrderExpiryService
 {
-    public function __construct(private readonly OrderStockService $stock) {}
+    public function __construct(
+        private readonly OrderStockService $stock,
+        private readonly OrderStatusHistoryService $history,
+    ) {}
 
     /**
      * @return int jumlah pesanan yang baru ditandai kedaluwarsa
@@ -34,7 +38,19 @@ class OrderExpiryService
                     return false;
                 }
 
-                $order->update(['status' => Order::STATUS_EXPIRED]);
+                $previousStatus = $order->status;
+
+                $order->update([
+                    'status' => Order::STATUS_EXPIRED,
+                ]);
+
+                $this->history->record(
+                    $order,
+                    $previousStatus,
+                    Order::STATUS_EXPIRED,
+                    'Pesanan kedaluwarsa karena melewati batas waktu pembayaran.'
+                );
+
                 $this->stock->release($order);
 
                 return true;
