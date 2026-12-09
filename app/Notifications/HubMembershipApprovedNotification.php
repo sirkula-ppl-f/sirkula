@@ -21,6 +21,7 @@ class HubMembershipApprovedNotification extends Notification
     {
         return [
             'type' => 'hub_membership_approved',
+            'dedupe_key' => "hub_member_approved:{$this->hub->id}",
             'title' => 'Keanggotaan hub disetujui',
             'message' => "Kamu sekarang anggota {$this->hub->name}.",
             'url' => route('notifications.index'),

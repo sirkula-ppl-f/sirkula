@@ -21,6 +21,7 @@ class ListingApprovedNotification extends Notification
     {
         return [
             'type' => 'listing_approved',
+            'dedupe_key' => "listing_approved:{$this->listing->id}:{$this->listing->updated_at->timestamp}",
             'title' => 'Listing disetujui',
             'message' => "{$this->listing->title} sudah tayang di katalog.",
             'url' => route('catalog.show', $this->listing),

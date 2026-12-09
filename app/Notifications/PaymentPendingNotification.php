@@ -21,6 +21,7 @@ class PaymentPendingNotification extends Notification
     {
         return [
             'type' => 'payment_pending',
+            'dedupe_key' => "payment_review:{$this->order->id}",
             'title' => 'Pembayaran sedang diperiksa',
             'message' => "Pesanan {$this->order->order_number} sedang dicek ke payment gateway.",
             'url' => route('notifications.index'),

@@ -21,6 +21,7 @@ class PaymentPaidNotification extends Notification
     {
         return [
             'type' => 'payment_paid',
+            'dedupe_key' => "payment_paid:{$this->order->id}",      
             'title' => 'Pembayaran lunas',
             'message' => "Pesanan {$this->order->order_number} telah dibayar.",
             'url' => route('notifications.index'),
