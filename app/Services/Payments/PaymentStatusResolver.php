@@ -6,6 +6,7 @@ use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
+use App\Services\OrderStatusHistoryService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,16 +21,23 @@ use Illuminate\Support\Facades\DB;
  */
 class PaymentStatusResolver
 {
+    public function __construct(
+        private readonly OrderStatusHistoryService $history,
+    ) {}
+
     public function process(PaymentEvent $event): void
     {
         DB::transaction(function () use ($event) {
             $event = PaymentEvent::query()->lockForUpdate()->find($event->getKey());
 
             if ($event === null || $event->process_status !== PaymentEvent::STATUS_PENDING) {
-                return; // sudah diproses: aman dipanggil berulang
+                return;
             }
 
-            $payment = Payment::query()->where('provider_ref', $event->provider_ref)->lockForUpdate()->first();
+            $payment = Payment::query()
+                ->where('provider_ref', $event->provider_ref)
+                ->lockForUpdate()
+                ->first();
 
             if ($payment === null) {
                 $this->finish($event, PaymentEvent::STATUS_IGNORED, 'Pembayaran tidak dikenal.');
@@ -82,7 +90,20 @@ class PaymentStatusResolver
                 'paid_at' => now(),
                 'method' => is_scalar($payload['payment_type'] ?? null) ? (string) $payload['payment_type'] : null,
             ]);
-            $order->update(['status' => Order::STATUS_PAID, 'paid_at' => now()]);
+
+            $previousStatus = $order->status;
+
+            $order->update([
+                'status' => Order::STATUS_PAID,
+                'paid_at' => now(),
+            ]);
+
+            $this->history->record(
+                $order,
+                $previousStatus,
+                Order::STATUS_PAID,
+                'Pembayaran berhasil dikonfirmasi.'
+            );
 
             $this->finish($event, PaymentEvent::STATUS_PROCESSED, 'Pembayaran lunas.', $payment);
 
@@ -90,7 +111,18 @@ class PaymentStatusResolver
         }
 
         // Pembayaran datang setelah pesanan dibatalkan/kedaluwarsa atau pembayaran sudah gagal.
-        $order->update(['status' => Order::STATUS_PAYMENT_REVIEW]);
+        $previousStatus = $order->status;
+
+        $order->update([
+            'status' => Order::STATUS_PAYMENT_REVIEW,
+        ]);
+
+        $this->history->record(
+            $order,
+            $previousStatus,
+            Order::STATUS_PAYMENT_REVIEW,
+            'Pembayaran terlambat atau tidak sesuai kondisi pesanan; perlu ditinjau.'
+        );
 
         $this->finish($event, PaymentEvent::STATUS_PROCESSED, 'Pembayaran terlambat; pesanan perlu ditinjau.', $payment);
     }
