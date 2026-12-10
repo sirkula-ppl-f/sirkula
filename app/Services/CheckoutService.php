@@ -15,6 +15,10 @@ use Illuminate\Validation\ValidationException;
 
 class CheckoutService
 {
+    public function __construct(
+        private readonly OrderStatusHistoryService $history,
+    ) {}
+
     /**
      * Menampilkan preview checkout untuk satu penjual.
      */
@@ -65,10 +69,6 @@ class CheckoutService
 
     /**
      * Membuat pesanan dan mereservasi stok.
-     *
-     * previewHash memastikan isi keranjang dan harga tidak berubah
-     * sejak pembeli melihat halaman preview.
-     * checkoutKey mencegah pesanan ganda saat permintaan diulang.
      */
     public function checkout(
         User $buyer,
@@ -113,8 +113,6 @@ class CheckoutService
                     return $existingOrder->load('items');
                 }
 
-                // Kunci baris keranjang terlebih dahulu agar kuantitas
-                // tidak berubah selama proses checkout berlangsung.
                 $cartItems = $this->getSellerCart(
                     $buyer,
                     $sellerId,
@@ -129,8 +127,6 @@ class CheckoutService
 
                 $preparedItems = collect();
 
-                // Cart sudah diurutkan berdasarkan listing_id.
-                // Listing dikunci dengan urutan yang sama untuk mengurangi deadlock.
                 foreach ($cartItems as $cartItem) {
                     $listing = Listing::query()
                         ->whereKey($cartItem->listing_id)
@@ -172,7 +168,6 @@ class CheckoutService
                     ]);
                 }
 
-                // Hitung ulang fingerprint dari data terkini yang sudah dikunci.
                 $currentHash = $this->generateCheckoutHash($preparedItems);
 
                 if (! hash_equals($previewHash, $currentHash)) {
@@ -194,6 +189,14 @@ class CheckoutService
                     'expires_at' => now()->addHours(24),
                 ]);
 
+                // Catat status pertama pesanan.
+                $this->history->record(
+                    $order,
+                    null,
+                    Order::STATUS_PENDING_PAYMENT,
+                    'Pesanan dibuat dan menunggu pembayaran.'
+                );
+
                 foreach ($preparedItems as $item) {
                     /** @var Listing $listing */
                     $listing = $item['listing'];
@@ -201,7 +204,6 @@ class CheckoutService
                     /** @var CartItem $cartItem */
                     $cartItem = $item['cart_item'];
 
-                    // Pembeli sudah mengonfirmasi harga yang ditampilkan.
                     $cartItem->update([
                         'price_seen' => $item['unit_price'],
                     ]);
@@ -212,7 +214,6 @@ class CheckoutService
                         'title_snapshot' => $item['title'],
                         'type_snapshot' => $item['type'],
                         'unit_price' => $item['unit_price'],
-                        // TODO(PBI-08/PBI-20): isi snapshot berat setelah atribut berat per unit tersedia.
                         'weight_per_unit_snapshot' => null,
                         'quantity' => $item['quantity'],
                         'subtotal' => $item['subtotal'],
@@ -229,7 +230,6 @@ class CheckoutService
                 return $order->load('items');
             });
         } catch (QueryException $exception) {
-            // Menangani dua request bersamaan yang memakai checkout_key sama.
             $existingOrder = Order::query()
                 ->where('checkout_key', $checkoutKey)
                 ->first();
@@ -249,9 +249,6 @@ class CheckoutService
         }
     }
 
-    /**
-     * Memastikan penggunaan ulang checkout key memiliki data yang sama.
-     */
     private function ensureSameCheckoutRequest(
         Order $existingOrder,
         User $buyer,
@@ -270,9 +267,6 @@ class CheckoutService
         }
     }
 
-    /**
-     * Menghasilkan fingerprint berdasarkan listing, kuantitas, dan harga.
-     */
     private function generateCheckoutHash(Collection $items): string
     {
         $fingerprintItems = $items
@@ -297,9 +291,6 @@ class CheckoutService
         return hash('sha256', $fingerprint);
     }
 
-    /**
-     * Mengambil isi keranjang untuk satu penjual.
-     */
     private function getSellerCart(
         User $buyer,
         int $sellerId,
@@ -320,9 +311,6 @@ class CheckoutService
         return $query->get();
     }
 
-    /**
-     * Memvalidasi listing sebelum checkout.
-     */
     private function validateListing(
         User $buyer,
         Listing $listing,
@@ -347,9 +335,6 @@ class CheckoutService
         }
     }
 
-    /**
-     * Memastikan jenis listing sesuai enum.
-     */
     private function listingTypeValue(mixed $type): string
     {
         if ($type instanceof ListingType) {

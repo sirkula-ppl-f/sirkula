@@ -12,8 +12,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Header pesanan. Status dipegang dua pihak:
- * - Checkout (PBI-12): PENDING_PAYMENT, EXPIRED, CANCELLED
+ * - Checkout (PBI-12): PENDING_PAYMENT
  * - Pembayaran (PBI-13): PAID, PAYMENT_REVIEW
+ * - Pembatalan dan expiry (PBI-15): CANCELLED, EXPIRED
  */
 class Order extends Model
 {
@@ -72,11 +73,25 @@ class Order extends Model
     }
 
     /**
+     * Pembayaran pesanan.
+     *
      * @return HasOne<Payment, $this>
      */
     public function payment(): HasOne
     {
         return $this->hasOne(Payment::class);
+    }
+
+    /**
+     * Riwayat perubahan status pesanan.
+     *
+     * @return HasMany<OrderStatusHistory, $this>
+     */
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(OrderStatusHistory::class)
+            ->orderBy('created_at')
+            ->orderBy('id');
     }
 
     /**

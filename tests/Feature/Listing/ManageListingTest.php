@@ -1,0 +1,178 @@
+<?php
+
+namespace Tests\Feature\Listing;
+
+use App\Enums\ListingType;
+use App\Models\Category;
+use App\Models\Hub;
+use App\Models\Listing;
+use App\Models\Region;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ManageListingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $pemilik;
+
+    private Region $region;
+
+    private Hub $hub;
+
+    private Category $category;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->pemilik = User::factory()->create();
+        $this->region = Region::create(['name' => 'Bandung', 'code' => 'BDG']);
+        $this->hub = Hub::create([
+            'name' => 'Hub Bandung',
+            'type' => 'BANK_SAMPAH',
+            'region_id' => $this->region->id,
+            'public_address' => 'Jl. Contoh No. 1',
+            'description' => 'Hub contoh',
+            'status' => 'ACTIVE',
+        ]);
+        $this->category = Category::factory()->forTypes(ListingType::Preloved)->create();
+    }
+
+    private function buatListing(string $review = 'DRAFT', string $publish = 'INACTIVE'): Listing
+    {
+        return Listing::create([
+            'user_id' => $this->pemilik->id,
+            'listing_type' => 'PRELOVED',
+            'title' => 'Sepeda Lama',
+            'category_id' => $this->category->id,
+            'item_condition' => 'Baik',
+            'price' => 100000,
+            'stock' => 1,
+            'hub_id' => $this->hub->id,
+            'region_id' => $this->region->id,
+            'description' => 'Masih bisa dipakai.',
+            'review_status' => $review,
+            'publish_status' => $publish,
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function payload(string $action = 'draft'): array
+    {
+        return [
+            'tipe' => 'PRELOVED',
+            'judul' => 'Sepeda Baru Diubah',
+            'kategori_id' => $this->category->id,
+            'kondisi' => 'Baik',
+            'harga' => 150000,
+            'stok' => 2,
+            'wilayah_id' => $this->region->id,
+            'hub_id' => $this->hub->id,
+            'deskripsi' => 'Deskripsi baru.',
+            'action' => $action,
+        ];
+    }
+
+    public function test_pemilik_dapat_membuka_halaman_edit(): void
+    {
+        $listing = $this->buatListing();
+
+        $this->actingAs($this->pemilik)
+            ->get(route('listings.edit', $listing))
+            ->assertOk()
+            ->assertSee('Sepeda Lama');
+    }
+
+    public function test_bukan_pemilik_ditolak_pada_semua_aksi(): void
+    {
+        $listing = $this->buatListing();
+        $this->actingAs(User::factory()->create());
+
+        $this->get(route('listings.edit', $listing))->assertForbidden();
+        $this->put(route('listings.update', $listing), $this->payload())->assertForbidden();
+        $this->patch(route('listings.submit', $listing))->assertForbidden();
+        $this->patch(route('listings.archive', $listing))->assertForbidden();
+
+        $listing->refresh();
+        $this->assertSame('Sepeda Lama', $listing->title);
+        $this->assertSame('DRAFT', $listing->review_status);
+        $this->assertSame('INACTIVE', $listing->publish_status);
+    }
+
+    public function test_pemilik_dapat_mengubah_draf_tanpa_foto_baru(): void
+    {
+        $listing = $this->buatListing();
+
+        $this->actingAs($this->pemilik)
+            ->put(route('listings.update', $listing), $this->payload())
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('listings.index'));
+
+        $listing->refresh();
+        $this->assertSame('Sepeda Baru Diubah', $listing->title);
+        $this->assertSame('DRAFT', $listing->review_status);
+    }
+
+    public function test_listing_ditolak_dan_tayang_kembali_menunggu_verifikasi_setelah_diajukan(): void
+    {
+        $this->actingAs($this->pemilik);
+
+        foreach ([['REJECTED', 'INACTIVE'], ['APPROVED', 'ACTIVE']] as [$review, $publish]) {
+            $listing = $this->buatListing($review, $publish);
+
+            $this->put(route('listings.update', $listing), $this->payload('submit'))
+                ->assertSessionHasNoErrors();
+
+            $this->assertSame('PENDING_REVIEW', $listing->refresh()->review_status);
+        }
+    }
+
+    public function test_listing_menunggu_verifikasi_dan_diarsipkan_tidak_bisa_diubah(): void
+    {
+        $this->actingAs($this->pemilik);
+
+        foreach ([$this->buatListing('PENDING_REVIEW'), $this->buatListing('DRAFT', 'ARCHIVED')] as $listing) {
+            $this->get(route('listings.edit', $listing))->assertForbidden();
+            $this->put(route('listings.update', $listing), $this->payload())->assertForbidden();
+            $this->patch(route('listings.submit', $listing))->assertForbidden();
+        }
+    }
+
+    public function test_draf_dapat_diajukan_ke_hub(): void
+    {
+        $listing = $this->buatListing();
+
+        $this->actingAs($this->pemilik)
+            ->patch(route('listings.submit', $listing))
+            ->assertRedirect(route('listings.index'));
+
+        $this->assertSame('PENDING_REVIEW', $listing->refresh()->review_status);
+    }
+
+    public function test_draf_dengan_hub_nonaktif_tidak_diajukan(): void
+    {
+        $listing = $this->buatListing();
+        $this->hub->update(['status' => 'ARCHIVED']);
+
+        $this->actingAs($this->pemilik)
+            ->patch(route('listings.submit', $listing))
+            ->assertRedirect(route('listings.edit', $listing));
+
+        $this->assertSame('DRAFT', $listing->refresh()->review_status);
+    }
+
+    public function test_pemilik_dapat_mengarsipkan_tanpa_menghapus_data(): void
+    {
+        $listing = $this->buatListing('APPROVED', 'ACTIVE');
+
+        $this->actingAs($this->pemilik)
+            ->patch(route('listings.archive', $listing))
+            ->assertRedirect(route('listings.index'));
+
+        $listing->refresh();
+        $this->assertSame('ARCHIVED', $listing->publish_status);
+        $this->assertSame('APPROVED', $listing->review_status);
+    }
+}

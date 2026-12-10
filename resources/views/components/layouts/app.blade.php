@@ -16,9 +16,9 @@
         $links[] = ['label' => __('hub.directory.nav', [], 'id'), 'route' => 'hubs.index', 'active' => 'hubs.*', 'dusk' => 'nav-hubs-directory'];
 
         if (! $isAdmin) {
+            $links[] = ['label' => 'Listing Saya', 'route' => 'listings.index', 'active' => 'listings.*'];
             $links[] = ['label' => 'Keranjang', 'route' => 'cart.index', 'active' => 'cart.*', 'dusk' => 'nav-cart'];
         }
-
         $links[] = ['label' => 'Profil', 'route' => 'profil.edit', 'active' => 'profil.*', 'dusk' => 'nav-profil'];
         $links[] = ['label' => 'Aktivitas Sirkular', 'route' => 'circular-activity.index', 'active' => 'circular-activity.*', 'dusk' => 'nav-circular-activity'];
         $links[] = ['label' => __('reference-prices.nav.public'), 'route' => 'reference-prices.index', 'active' => 'reference-prices.*', 'dusk' => 'nav-reference-prices'];

@@ -19,4 +19,12 @@ enum ListingType: string
             self::Upcycle => 'Produk Upcycle',
         };
     }
+
+    public function saleUnit(): string
+    {
+        return match ($this) {
+            self::Recyclable => 'LOT',
+            default => 'ITEM',
+        };
+    }
 }
