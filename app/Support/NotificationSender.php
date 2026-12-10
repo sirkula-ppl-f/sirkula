@@ -9,22 +9,23 @@ use Throwable;
 
 class NotificationSender
 {
-    public static function send(?User $user, Notification $notification, string $dedupeKey): void
+    public static function send(?User $user, Notification $notification): void
     {
         if ($user === null) {
             return;
         }
 
-        DB::afterCommit(function () use ($user, $notification, $dedupeKey) {
+        DB::afterCommit(function () use ($user, $notification) {
             try {
-                $exists = $user->notifications()
-                    ->where('data->dedupe_key', $dedupeKey)
-                    ->exists();
+                $key = $notification->toArray($user)['dedupe_key'] ?? null;
 
-                if (! $exists) {
-                    $user->notify($notification);
+                if ($key !== null && $user->notifications()->where('data->dedupe_key', $key)->exists()) {
+                    return;
                 }
+
+                $user->notify($notification);
             } catch (Throwable $e) {
+                // Gagal kirim notifikasi hanya dicatat, tidak boleh membatalkan pembayaran.
                 report($e);
             }
         });
