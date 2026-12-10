@@ -6,7 +6,10 @@ use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
+use App\Notifications\PaymentPaidNotification;
+use App\Notifications\PaymentPendingNotification;
 use App\Services\OrderStatusHistoryService;
+use App\Support\NotificationSender;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -105,6 +108,8 @@ class PaymentStatusResolver
                 'Pembayaran berhasil dikonfirmasi.'
             );
 
+            NotificationSender::send($order->buyer, new PaymentPaidNotification($order));
+
             $this->finish($event, PaymentEvent::STATUS_PROCESSED, 'Pembayaran lunas.', $payment);
 
             return;
@@ -123,6 +128,8 @@ class PaymentStatusResolver
             Order::STATUS_PAYMENT_REVIEW,
             'Pembayaran terlambat atau tidak sesuai kondisi pesanan; perlu ditinjau.'
         );
+
+        NotificationSender::send($order->buyer, new PaymentPendingNotification($order));
 
         $this->finish($event, PaymentEvent::STATUS_PROCESSED, 'Pembayaran terlambat; pesanan perlu ditinjau.', $payment);
     }
