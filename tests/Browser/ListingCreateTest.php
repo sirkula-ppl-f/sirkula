@@ -2,9 +2,11 @@
 
 namespace Tests\Browser;
 
+use App\Enums\HubMembershipStatus;
 use App\Enums\ListingType;
 use App\Models\Category;
 use App\Models\Hub;
+use App\Models\HubMembership;
 use App\Models\Listing;
 use App\Models\Region;
 use App\Models\User;
@@ -18,8 +20,8 @@ class ListingCreateTest extends DuskTestCase
 
     public function test_warga_dapat_membuat_listing_dan_mengajukannya(): void
     {
-        $warga = User::factory()->create();
         $region = Region::create(['name' => 'Bandung', 'code' => 'BDG']);
+        $warga = User::factory()->create(['region_id' => $region->id]);
         $hub = Hub::create([
             'name' => 'Hub Bandung',
             'type' => 'BANK_SAMPAH',
@@ -27,6 +29,13 @@ class ListingCreateTest extends DuskTestCase
             'public_address' => 'Jl. Bandung No. 1',
             'description' => 'Hub pengelolaan sampah',
             'status' => 'ACTIVE',
+        ]);
+        HubMembership::create([
+            'hub_id' => $hub->id,
+            'user_id' => $warga->id,
+            'status' => HubMembershipStatus::Approved,
+            'requested_at' => now(),
+            'reviewed_at' => now(),
         ]);
         $category = Category::factory()->forTypes(ListingType::Preloved)->create();
 

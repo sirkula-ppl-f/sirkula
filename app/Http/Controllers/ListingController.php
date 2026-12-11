@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\HubMembershipStatus;
 use App\Enums\ItemCondition;
 use App\Enums\ListingType;
 use App\Http\Requests\StoreListingRequest;
@@ -109,8 +110,10 @@ class ListingController extends Controller
 
     public function create()
     {
-        // TODO: ganti ke hub dengan keanggotaan APPROVED setelah PBI-02 merge
         $hubs = Hub::active()
+            ->whereHas('memberships', fn ($query) => $query
+                ->where('user_id', Auth::id())
+                ->where('status', HubMembershipStatus::Approved->value))
             ->orderBy('name')
             ->get(['id', 'name', 'region_id']);
 
