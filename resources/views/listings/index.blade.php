@@ -38,12 +38,12 @@
                 <tr class="border-t border-gray-200">
                     <td class="px-5 py-4">
                         <p class="font-semibold">{{ $listing->title }}</p>
-                        <p class="text-gray-500">Rp{{ number_format($listing->price, 0, ',', '.') }} / item · stok {{ $listing->stock }} · {{ $namaHub[$listing->hub_id] ?? '-' }}</p>
+                        <p class="text-gray-500">Rp{{ number_format($listing->price, 0, ',', '.') }} / {{ strtolower($listing->sale_unit ?? 'item') }}@if ($listing->weight_per_lot_kg) ({{ rtrim(rtrim(number_format((float) $listing->weight_per_lot_kg, 2, ',', '.'), '0'), ',') }} kg)@endif · stok {{ $listing->stock }} · {{ $namaHub[$listing->hub_id] ?? '-' }}</p>
                         @if ($listing->tab === 'ditolak')
                             <p class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-red-700">Ditolak pengelola hub. Perbaiki lalu ajukan ulang.</p>
                         @endif
                     </td>
-                    <td class="px-5 py-4">Barang Bekas</td>
+                    <td class="px-5 py-4">{{ \App\Enums\ListingType::tryFrom((string) $listing->listing_type)?->label() ?? '-' }}</td>
                     <td class="px-5 py-4"><span class="rounded-md px-2 py-1 text-xs font-bold {{ $warna }}">{{ $status }}</span></td>
                     <td class="px-5 py-4 text-gray-500">{{ $listing->updated_at->locale('id')->translatedFormat('d M Y') }}</td>
                     <td class="px-5 py-4">

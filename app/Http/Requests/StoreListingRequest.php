@@ -5,30 +5,39 @@ namespace App\Http\Requests;
 use App\Enums\ItemCondition;
 use App\Enums\ListingType;
 use App\Models\Category;
+use App\Rules\ActiveMaterial;
 use Closure;
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreListingRequest extends FormRequest
 {
     /**
-     * Determine if the user is authorized to make this request.
+     * Get the validation rules that apply to the request.
+     *
+     * @return list<ListingType>
      */
+    public static function tipeTersedia(): array
+    {
+        return [ListingType::Preloved, ListingType::Recyclable];
+    }
+
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
+    protected function tipeListing(): ListingType
+    {
+        return ListingType::tryFrom((string) $this->input('tipe')) ?? ListingType::Preloved;
+    }
+
     public function rules(): array
     {
+        $tipe = $this->tipeListing();
+
         return [
-            'tipe' => ['required', Rule::in([ListingType::Preloved->value])],
+            'tipe' => ['required', Rule::in(array_map(fn (ListingType $t) => $t->value, static::tipeTersedia()))],
             'kondisi' => ['required', Rule::enum(ItemCondition::class)],
             'stok' => 'required|integer|min:1',
 
@@ -36,15 +45,14 @@ class StoreListingRequest extends FormRequest
             'kategori_id' => [
                 'required',
                 Rule::exists('categories', 'id')->where('is_active', true),
-                function (string $attribute, mixed $value, Closure $fail): void {
-
+                function (string $attribute, mixed $value, Closure $fail) use ($tipe): void {
                     $berlaku = Category::query()
-                        ->forListingType(ListingType::Preloved)
+                        ->forListingType($tipe)
                         ->whereKey($value)
                         ->exists();
 
                     if (! $berlaku) {
-                        $fail('Kategori tidak berlaku untuk barang bekas.');
+                        $fail('Kategori tidak berlaku untuk '.strtolower($tipe->label()).'.');
                     }
                 },
             ],
@@ -58,21 +66,62 @@ class StoreListingRequest extends FormRequest
             ],
             'deskripsi' => 'required|string',
 
+            // Khusus Material Daur Ulang (FR-010): dijual per lot, jenis material dan berat wajib.
+            // Untuk tipe lain kedua field ini diabaikan (tidak ikut tersimpan).
+            'material_id' => ['exclude_unless:tipe,'.ListingType::Recyclable->value, 'required', new ActiveMaterial],
+            'berat_per_lot' => ['exclude_unless:tipe,'.ListingType::Recyclable->value, 'required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99'],
+
             'fotos' => 'required|array|min:1|max:5',
             'fotos.*' => 'image|mimes:jpeg,png,jpg|max:2048',
         ];
     }
 
-    /**
-     * Kustomisasi pesan error (opsional tapi disarankan)
-     */
     public function messages(): array
     {
         return [
+            'material_id.required' => 'Jenis material wajib dipilih untuk tipe Material Daur Ulang.',
+            'berat_per_lot.required' => 'Berat per lot wajib diisi untuk tipe Material Daur Ulang.',
+            'berat_per_lot.numeric' => 'Berat per lot harus berupa angka.',
+            'berat_per_lot.decimal' => 'Berat per lot maksimal 2 angka di belakang koma.',
+            'berat_per_lot.min' => 'Berat per lot harus lebih dari 0 kg.',
+            'berat_per_lot.max' => 'Berat per lot terlalu besar.',
             'fotos.max' => 'Maksimal foto yang dapat diunggah adalah 5 foto.',
             'fotos.*.max' => 'Ukuran setiap foto maksimal adalah 2 MB.',
             'fotos.*.mimes' => 'Format foto harus berupa JPEG atau PNG.',
             'fotos.*.image' => 'File yang diunggah harus berupa gambar.',
+        ];
+    }
+
+    public function attributes(): array
+    {
+        return [
+            'material_id' => 'jenis material',
+            'berat_per_lot' => 'berat per lot',
+        ];
+    }
+
+    /**
+     * Data kolom listing yang sama untuk simpan baru maupun ubah.
+     *
+     * @return array<string, mixed>
+     */
+    public function dataListing(): array
+    {
+        $tipe = $this->tipeListing();
+        $daurUlang = $tipe === ListingType::Recyclable;
+
+        return [
+            'title' => $this->judul,
+            'category_id' => $this->kategori_id,
+            'item_condition' => $this->kondisi,
+            'price' => $this->harga,
+            'stock' => $this->stok,
+            'sale_unit' => $tipe->saleUnit(),
+            'material_id' => $daurUlang ? $this->material_id : null,
+            'weight_per_lot_kg' => $daurUlang ? $this->berat_per_lot : null,
+            'hub_id' => $this->hub_id,
+            'region_id' => $this->wilayah_id,
+            'description' => $this->deskripsi,
         ];
     }
 }

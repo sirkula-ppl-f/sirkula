@@ -80,8 +80,8 @@ class CreateListingTest extends TestCase
             ->assertOk()
             ->assertSee($this->category->name)
             ->assertDontSee($nonaktif->name)
-            ->assertDontSee($bukanPreloved->name)
-            ->assertDontSee('Material Daur Ulang')
+            ->assertDontSee($bukanPreloved->name.'</option>', false)
+            ->assertSee('Material Daur Ulang')
             ->assertDontSee('Produk Upcycle');
     }
 
@@ -202,10 +202,10 @@ class CreateListingTest extends TestCase
             ->assertSessionHasErrors('harga');
     }
 
-    public function test_tipe_selain_preloved_ditolak(): void
+    public function test_tipe_upcycle_belum_bisa_dibuat(): void
     {
         $this->actingAs($this->warga)
-            ->post(route('listings.store'), $this->payload(['tipe' => 'RECYCLABLE']))
+            ->post(route('listings.store'), $this->payload(['tipe' => 'UPCYCLE']))
             ->assertSessionHasErrors('tipe');
     }
 
