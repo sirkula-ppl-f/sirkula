@@ -9,6 +9,7 @@ use App\Http\Requests\UpdateListingRequest;
 use App\Models\Category;
 use App\Models\Hub;
 use App\Models\Listing;
+use App\Models\Material;
 use App\Models\Region;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -52,12 +53,16 @@ class ListingController extends Controller
     {
         $this->pastikanBisaDiubah($listing);
 
+        $daurUlang = $listing->listing_type === 'RECYCLABLE';
+
         $listing->update([
             'title' => $request->judul,
             'category_id' => $request->kategori_id,
             'item_condition' => $request->kondisi,
             'price' => $request->harga,
             'stock' => $request->stok,
+            'material_id' => $daurUlang ? $request->material_id : null,
+            'weight_per_lot_kg' => $daurUlang ? $request->berat_per_lot : null,
             'hub_id' => $request->hub_id,
             'region_id' => $request->wilayah_id,
             'description' => $request->deskripsi,
@@ -114,15 +119,24 @@ class ListingController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'region_id']);
 
+        $types = StoreListingRequest::tipeTersedia();
         $categories = Category::query()
             ->active()
-            ->forListingType(ListingType::Preloved)
+            ->whereHas('categoryListingTypes', fn ($q) => $q->whereIn('listing_type', array_map(fn ($t) => $t->value, $types)))
+            ->with('categoryListingTypes')
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->map(fn (Category $c) => [
+                'id' => $c->id,
+                'name' => $c->name,
+                'types' => $c->listingTypes()->map(fn (ListingType $t) => $t->value)->values()->all(),
+            ]);
+
+        $materials = Material::query()->active()->orderBy('name')->get(['id', 'name']);
         $regions = Region::orderBy('name')->get();
         $conditions = ItemCondition::cases();
 
-        return view('listings.create', compact('hubs', 'categories', 'regions', 'conditions'));
+        return view('listings.create', compact('hubs', 'categories', 'materials', 'regions', 'conditions', 'types'));
     }
 
     public function store(StoreListingRequest $request)
@@ -130,6 +144,8 @@ class ListingController extends Controller
         $statusListing = $request->action === 'draft' ? 'DRAFT' : 'PENDING_REVIEW';
 
         DB::transaction(function () use ($request, $statusListing) {
+            $daurUlang = $request->tipe === 'RECYCLABLE';
+
             $listing = Listing::create([
                 'user_id' => Auth::id(),
                 'listing_type' => $request->tipe,
@@ -138,6 +154,9 @@ class ListingController extends Controller
                 'item_condition' => $request->kondisi,
                 'price' => $request->harga,
                 'stock' => $request->stok,
+                'sale_unit' => $daurUlang ? 'LOT' : 'ITEM',
+                'material_id' => $daurUlang ? $request->material_id : null,
+                'weight_per_lot_kg' => $daurUlang ? $request->berat_per_lot : null,
                 'hub_id' => $request->hub_id,
                 'region_id' => $request->wilayah_id,
                 'description' => $request->deskripsi,
