@@ -6,6 +6,7 @@ use App\Enums\ListingType;
 use App\Models\Category;
 use App\Models\Hub;
 use App\Models\Listing;
+use App\Models\Material;
 use App\Models\Region;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -223,6 +224,135 @@ class CreateListingTest extends TestCase
     {
         $this->get(route('listings.create'))->assertRedirect();
         $this->post(route('listings.store'), $this->payload())->assertRedirect();
+
+        $this->assertDatabaseCount('listings', 0);
+    }
+
+    private function kategoriDaurUlang(): Category
+    {
+        return Category::factory()->forTypes(ListingType::Recyclable)->create();
+    }
+
+    /**
+     * @param  array<string, mixed>  $override
+     * @return array<string, mixed>
+     */
+    private function payloadDaurUlang(array $override = []): array
+    {
+        return $this->payload(array_merge([
+            'tipe' => 'RECYCLABLE',
+            'judul' => 'Botol PET Terpilah (lot 25 kg)',
+            'kategori_id' => $this->kategoriDaurUlang()->id,
+            'material_id' => Material::factory()->create()->id,
+            'berat_per_lot' => '25',
+            'harga' => 112500,
+            'stok' => 3,
+        ], $override));
+    }
+
+    public function test_listing_daur_ulang_tersimpan_per_lot_dengan_material_dan_berat(): void
+    {
+        $material = Material::factory()->create();
+
+        $this->actingAs($this->warga)
+            ->post(route('listings.store'), $this->payloadDaurUlang(['material_id' => $material->id, 'berat_per_lot' => '12.5']))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('listings.create'));
+
+        $listing = Listing::firstOrFail();
+        $this->assertSame('RECYCLABLE', $listing->listing_type);
+        $this->assertSame('LOT', $listing->sale_unit);
+        $this->assertSame($material->id, (int) $listing->material_id);
+        $this->assertSame('12.50', $listing->weight_per_lot_kg);
+        $this->assertSame('PENDING_REVIEW', $listing->review_status);
+        $this->assertCount(1, $listing->images);
+    }
+
+    public function test_listing_daur_ulang_dapat_disimpan_sebagai_draf(): void
+    {
+        $this->actingAs($this->warga)
+            ->post(route('listings.store'), $this->payloadDaurUlang(['action' => 'draft']))
+            ->assertSessionHasNoErrors();
+
+        $listing = Listing::firstOrFail();
+        $this->assertSame('DRAFT', $listing->review_status);
+        $this->assertSame('LOT', $listing->sale_unit);
+    }
+
+    public function test_listing_preloved_tetap_per_item_tanpa_material_dan_berat(): void
+    {
+        $material = Material::factory()->create();
+
+        // Material dan berat yang ikut terkirim untuk Barang Bekas harus diabaikan.
+        $this->actingAs($this->warga)
+            ->post(route('listings.store'), $this->payload(['material_id' => $material->id, 'berat_per_lot' => '10']))
+            ->assertSessionHasNoErrors();
+
+        $listing = Listing::firstOrFail();
+        $this->assertSame('ITEM', $listing->sale_unit);
+        $this->assertNull($listing->material_id);
+        $this->assertNull($listing->weight_per_lot_kg);
+    }
+
+    public function test_jenis_material_wajib_untuk_daur_ulang(): void
+    {
+        foreach ([null, ''] as $kosong) {
+            $this->actingAs($this->warga)
+                ->post(route('listings.store'), $this->payloadDaurUlang(['material_id' => $kosong]))
+                ->assertSessionHasErrors('material_id');
+        }
+
+        $this->assertDatabaseCount('listings', 0);
+    }
+
+    public function test_berat_per_lot_wajib_untuk_daur_ulang(): void
+    {
+        foreach ([null, ''] as $kosong) {
+            $this->actingAs($this->warga)
+                ->post(route('listings.store'), $this->payloadDaurUlang(['berat_per_lot' => $kosong]))
+                ->assertSessionHasErrors('berat_per_lot');
+        }
+
+        $this->assertDatabaseCount('listings', 0);
+    }
+
+    public function test_berat_per_lot_nol_negatif_atau_bukan_angka_ditolak(): void
+    {
+        foreach (['0', '0.00', '-5', 'dua puluh'] as $berat) {
+            $this->actingAs($this->warga)
+                ->post(route('listings.store'), $this->payloadDaurUlang(['berat_per_lot' => $berat]))
+                ->assertSessionHasErrors('berat_per_lot');
+        }
+
+        $this->assertDatabaseCount('listings', 0);
+    }
+
+    public function test_berat_per_lot_tiga_desimal_ditolak(): void
+    {
+        $this->actingAs($this->warga)
+            ->post(route('listings.store'), $this->payloadDaurUlang(['berat_per_lot' => '1.234']))
+            ->assertSessionHasErrors('berat_per_lot');
+
+        $this->assertDatabaseCount('listings', 0);
+    }
+
+    public function test_material_nonaktif_ditolak(): void
+    {
+        $nonaktif = Material::factory()->inactive()->create();
+
+        $this->actingAs($this->warga)
+            ->post(route('listings.store'), $this->payloadDaurUlang(['material_id' => $nonaktif->id]))
+            ->assertSessionHasErrors('material_id');
+
+        $this->assertDatabaseCount('listings', 0);
+    }
+
+    public function test_kategori_yang_tidak_berlaku_untuk_daur_ulang_ditolak(): void
+    {
+        // $this->category hanya berlaku untuk PRELOVED.
+        $this->actingAs($this->warga)
+            ->post(route('listings.store'), $this->payloadDaurUlang(['kategori_id' => $this->category->id]))
+            ->assertSessionHasErrors('kategori_id');
 
         $this->assertDatabaseCount('listings', 0);
     }

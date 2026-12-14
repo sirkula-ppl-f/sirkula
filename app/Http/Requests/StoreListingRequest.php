@@ -13,7 +13,8 @@ use Illuminate\Validation\Rule;
 class StoreListingRequest extends FormRequest
 {
     /**
-     * Get the validation rules that apply to the request.
+     * Tipe listing yang sudah bisa dibuat warga.
+     * PRELOVED (PBI-07) dan RECYCLABLE (PBI-08). UPCYCLE menyusul di PBI-09.
      *
      * @return list<ListingType>
      */
@@ -97,31 +98,6 @@ class StoreListingRequest extends FormRequest
         return [
             'material_id' => 'jenis material',
             'berat_per_lot' => 'berat per lot',
-        ];
-    }
-
-    /**
-     * Data kolom listing yang sama untuk simpan baru maupun ubah.
-     *
-     * @return array<string, mixed>
-     */
-    public function dataListing(): array
-    {
-        $tipe = $this->tipeListing();
-        $daurUlang = $tipe === ListingType::Recyclable;
-
-        return [
-            'title' => $this->judul,
-            'category_id' => $this->kategori_id,
-            'item_condition' => $this->kondisi,
-            'price' => $this->harga,
-            'stock' => $this->stok,
-            'sale_unit' => $tipe->saleUnit(),
-            'material_id' => $daurUlang ? $this->material_id : null,
-            'weight_per_lot_kg' => $daurUlang ? $this->berat_per_lot : null,
-            'hub_id' => $this->hub_id,
-            'region_id' => $this->wilayah_id,
-            'description' => $this->deskripsi,
         ];
     }
 }
