@@ -22,6 +22,7 @@
         $links[] = ['label' => 'Profil', 'route' => 'profil.edit', 'active' => 'profil.*', 'dusk' => 'nav-profil'];
         $links[] = ['label' => 'Aktivitas Sirkular', 'route' => 'circular-activity.index', 'active' => 'circular-activity.*', 'dusk' => 'nav-circular-activity'];
         $links[] = ['label' => __('reference-prices.nav.public'), 'route' => 'reference-prices.index', 'active' => 'reference-prices.*', 'dusk' => 'nav-reference-prices'];
+        $links[] = ['label' => 'Notifikasi', 'route' => 'notifications.index', 'active' => 'notifications.*', 'dusk' => 'nav-notifications', 'badge' => $unreadNotificationCount ?? 0];
 
         if ($isAdmin) {
             $adminSections = [
@@ -316,6 +317,12 @@
                                             @isset($link['dusk']) dusk="{{ $link['dusk'] }}" @endisset
                                         >
                                             {{ $link['label'] }}
+                                            @if (($link['badge'] ?? 0) > 0)
+                                                <span
+                                                    class="ms-1 inline-flex min-w-5 items-center justify-center rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-white"
+                                                    aria-label="{{ $link['badge'] }} notifikasi belum dibaca"
+                                                >{{ $link['badge'] > 99 ? '99+' : $link['badge'] }}</span>
+                                            @endif
                                         </a>
                                     </li>
                                 @endforeach
