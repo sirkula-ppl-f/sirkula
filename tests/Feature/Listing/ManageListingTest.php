@@ -6,6 +6,7 @@ use App\Enums\ListingType;
 use App\Models\Category;
 use App\Models\Hub;
 use App\Models\Listing;
+use App\Models\Material;
 use App\Models\Region;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -174,5 +175,112 @@ class ManageListingTest extends TestCase
         $listing->refresh();
         $this->assertSame('ARCHIVED', $listing->publish_status);
         $this->assertSame('APPROVED', $listing->review_status);
+    }
+
+    private function buatListingDaurUlang(): Listing
+    {
+        return Listing::create([
+            'user_id' => $this->pemilik->id,
+            'listing_type' => 'RECYCLABLE',
+            'title' => 'Botol PET Lama',
+            'category_id' => Category::factory()->forTypes(ListingType::Recyclable)->create()->id,
+            'item_condition' => 'Baik',
+            'price' => 112500,
+            'stock' => 3,
+            'sale_unit' => 'LOT',
+            'material_id' => Material::factory()->create()->id,
+            'weight_per_lot_kg' => 25,
+            'hub_id' => $this->hub->id,
+            'region_id' => $this->region->id,
+            'description' => 'Botol PET bersih.',
+            'review_status' => 'DRAFT',
+            'publish_status' => 'INACTIVE',
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function payloadDaurUlang(Listing $listing, array $override = []): array
+    {
+        return array_merge($this->payload(), [
+            'tipe' => 'RECYCLABLE',
+            'kategori_id' => $listing->category_id,
+            'material_id' => $listing->material_id,
+            'berat_per_lot' => '30',
+        ], $override);
+    }
+
+    public function test_pemilik_dapat_mengubah_material_dan_berat_listing_daur_ulang(): void
+    {
+        $listing = $this->buatListingDaurUlang();
+        $materialBaru = Material::factory()->create();
+
+        $this->actingAs($this->pemilik)
+            ->put(route('listings.update', $listing), $this->payloadDaurUlang($listing, [
+                'material_id' => $materialBaru->id,
+                'berat_per_lot' => '30.25',
+            ]))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('listings.index'));
+
+        $listing->refresh();
+        $this->assertSame($materialBaru->id, (int) $listing->material_id);
+        $this->assertSame('30.25', $listing->weight_per_lot_kg);
+        $this->assertSame('RECYCLABLE', $listing->listing_type);
+        $this->assertSame('LOT', $listing->sale_unit);
+    }
+
+    public function test_ubah_listing_daur_ulang_tetap_mewajibkan_material_dan_berat_valid(): void
+    {
+        $listing = $this->buatListingDaurUlang();
+        $nonaktif = Material::factory()->inactive()->create();
+
+        $kasus = [
+            'material_id' => [null, $nonaktif->id],
+            'berat_per_lot' => [null, '0', '1.234'],
+        ];
+
+        foreach ($kasus as $field => $nilaiTidakValid) {
+            foreach ($nilaiTidakValid as $nilai) {
+                $this->actingAs($this->pemilik)
+                    ->put(route('listings.update', $listing), $this->payloadDaurUlang($listing, [$field => $nilai]))
+                    ->assertSessionHasErrors($field);
+            }
+        }
+
+        $this->assertSame('25.00', $listing->refresh()->weight_per_lot_kg);
+    }
+
+    public function test_tipe_listing_daur_ulang_tidak_bisa_diganti_saat_edit(): void
+    {
+        $listing = $this->buatListingDaurUlang();
+
+        $this->actingAs($this->pemilik)
+            ->put(route('listings.update', $listing), $this->payload() + ['kategori_id' => $this->category->id])
+            ->assertSessionHasErrors('tipe');
+
+        $listing->refresh();
+        $this->assertSame('RECYCLABLE', $listing->listing_type);
+        $this->assertSame('Botol PET Lama', $listing->title);
+        $this->assertNotNull($listing->material_id);
+    }
+
+    public function test_tipe_listing_preloved_tidak_bisa_diganti_ke_daur_ulang_saat_edit(): void
+    {
+        $listing = $this->buatListing();
+        $material = Material::factory()->create();
+
+        $this->actingAs($this->pemilik)
+            ->put(route('listings.update', $listing), array_merge($this->payload(), [
+                'tipe' => 'RECYCLABLE',
+                'kategori_id' => Category::factory()->forTypes(ListingType::Recyclable)->create()->id,
+                'material_id' => $material->id,
+                'berat_per_lot' => '25',
+            ]))
+            ->assertSessionHasErrors('tipe');
+
+        $listing->refresh();
+        $this->assertSame('PRELOVED', $listing->listing_type);
+        $this->assertNull($listing->material_id);
+        $this->assertNull($listing->weight_per_lot_kg);
     }
 }
