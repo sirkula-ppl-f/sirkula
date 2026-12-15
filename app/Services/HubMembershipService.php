@@ -103,6 +103,11 @@ class HubMembershipService
                 throw new AuthorizationException;
             }
 
+            // Pengelola tidak boleh meninjau pengajuan keanggotaannya sendiri.
+            if ($lockedMembership->user_id === $manager->id) {
+                throw new AuthorizationException;
+            }
+
             if ($lockedMembership->status !== HubMembershipStatus::Pending) {
                 throw ValidationException::withMessages([
                     'decision' => __('hub-membership.validation.not_pending', [], 'id'),

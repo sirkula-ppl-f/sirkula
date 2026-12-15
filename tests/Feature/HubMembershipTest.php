@@ -159,6 +159,43 @@ class HubMembershipTest extends TestCase
         $this->assertDatabaseCount('hub_memberships', 1);
     }
 
+    public function test_pengelola_tidak_dapat_meninjau_pengajuan_keanggotaannya_sendiri(): void
+    {
+        $manager = User::factory()->create(['region_id' => $this->region->id]);
+        $managerMembership = $this->createMembership($this->hub, $manager);
+        $residentMembership = $this->createMembership($this->hub, $this->resident);
+
+        HubManager::create([
+            'hub_id' => $this->hub->id,
+            'user_id' => $manager->id,
+            'assignment_status' => 'ACTIVE',
+            'assigned_at' => now(),
+        ]);
+
+        $this->actingAs($manager)
+            ->get(route('manager.hub-memberships.index'))
+            ->assertOk()
+            ->assertViewHas('memberships', fn ($memberships) => $memberships->pluck('id')->all() === [$residentMembership->id]);
+
+        $this->actingAs($manager)
+            ->patch(route('manager.hub-memberships.update', $managerMembership), [
+                'decision' => HubMembershipStatus::Approved->value,
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($manager)
+            ->patch(route('manager.hub-memberships.update', $managerMembership), [
+                'decision' => HubMembershipStatus::Rejected->value,
+                'reason' => 'Mencoba menolak pengajuan sendiri.',
+            ])
+            ->assertForbidden();
+
+        $managerMembership->refresh();
+        $this->assertSame(HubMembershipStatus::Pending, $managerMembership->status);
+        $this->assertNull($managerMembership->reviewed_by);
+        $this->assertNull($managerMembership->reviewed_at);
+    }
+
     public function test_non_pengelola_admin_dan_tamu_tidak_dapat_mengakses_alur_review(): void
     {
         $membership = $this->createMembership($this->hub, $this->resident);
