@@ -33,6 +33,7 @@ class HubMembershipReviewController extends Controller
 
         $memberships = HubMembership::query()
             ->whereIn('hub_id', $managedHubIds)
+            ->where('user_id', '!=', $request->user()->id)
             ->where('status', HubMembershipStatus::Pending->value)
             ->with(['hub:id,name', 'user:id,name,region_id', 'user.region:id,name'])
             ->oldest('requested_at')
