@@ -140,6 +140,38 @@ class ListingVerificationTest extends TestCase
         $this->assertDatabaseCount('listing_reviews', 1);
     }
 
+    public function test_pengelola_tidak_dapat_memverifikasi_listing_miliknya_sendiri(): void
+    {
+        $ownListing = $this->createPendingListing($this->hub, 'Listing Milik Pengelola');
+        $ownListing->update(['user_id' => $this->manager->id]);
+
+        $this->actingAs($this->manager)
+            ->get(route('manager.listing-verification.index'))
+            ->assertOk()
+            ->assertSee($this->listing->title)
+            ->assertDontSee($ownListing->title);
+
+        $this->actingAs($this->manager)
+            ->get(route('manager.listing-verification.show', $ownListing))
+            ->assertNotFound();
+
+        $url = route('manager.listing-verification.update', $ownListing);
+
+        $this->actingAs($this->manager)
+            ->patch($url, ['action' => ListingVerificationAction::Approve->value])
+            ->assertForbidden();
+
+        $this->actingAs($this->manager)
+            ->patch($url, [
+                'action' => ListingVerificationAction::Reject->value,
+                'reason' => 'Mencoba menolak listing sendiri.',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame(Listing::REVIEW_PENDING, $ownListing->fresh()->review_status);
+        $this->assertDatabaseCount('listing_reviews', 0);
+    }
+
     public function test_pengelola_tidak_dapat_melihat_atau_memproses_listing_hub_lain(): void
     {
         $otherHub = $this->createHub('Hub Lain');
