@@ -29,6 +29,8 @@ class Listing extends Model
 
     public const REVIEW_APPROVED = 'APPROVED';
 
+    public const REVIEW_REJECTED = 'REJECTED';
+
     public const PUBLISH_ACTIVE = 'ACTIVE';
 
     protected $guarded = [];
@@ -148,6 +150,16 @@ class Listing extends Model
     public function moderations(): HasMany
     {
         return $this->hasMany(ListingModeration::class)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Riwayat keputusan verifikasi oleh pengelola Hub, terbaru di atas.
+     */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(ListingReview::class)
             ->orderByDesc('created_at')
             ->orderByDesc('id');
     }

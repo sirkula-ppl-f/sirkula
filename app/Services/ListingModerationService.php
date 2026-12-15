@@ -48,7 +48,7 @@ class ListingModerationService
      * Pilihan filter status verifikasi di halaman admin. DRAFT tidak dimoderasi, jadi tidak ditawarkan.
      * Nilai lain di database (misalnya PENDING dari factory) tetap tampil apa adanya, hanya tidak bisa difilter.
      */
-    public const REVIEW_FILTER_VALUES = [Listing::REVIEW_PENDING, Listing::REVIEW_APPROVED, 'REJECTED'];
+    public const REVIEW_FILTER_VALUES = [Listing::REVIEW_PENDING, Listing::REVIEW_APPROVED, Listing::REVIEW_REJECTED];
 
     /**
      * Nonaktifkan visibilitas listing. Alasan sudah divalidasi FormRequest.
