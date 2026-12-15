@@ -31,6 +31,7 @@ class ListingVerificationService
 
         return Listing::query()
             ->whereIn('hub_id', $hubIds)
+            ->where('user_id', '!=', $manager->id)
             ->where('review_status', Listing::REVIEW_PENDING)
             ->with([
                 'category:id,name',
@@ -54,6 +55,7 @@ class ListingVerificationService
         return Listing::query()
             ->whereKey($listing->id)
             ->whereIn('hub_id', $hubIds)
+            ->where('user_id', '!=', $manager->id)
             ->where('review_status', Listing::REVIEW_PENDING)
             ->with([
                 'category:id,name',
@@ -89,6 +91,11 @@ class ListingVerificationService
                 ->first();
 
             if (! $assignment || $lockedHub?->status !== 'ACTIVE') {
+                throw new AuthorizationException;
+            }
+
+            // Pengelola tidak boleh memverifikasi listing miliknya sendiri.
+            if ($lockedListing->user_id === $manager->id) {
                 throw new AuthorizationException;
             }
 
