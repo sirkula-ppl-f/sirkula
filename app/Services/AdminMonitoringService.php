@@ -39,6 +39,8 @@ class AdminMonitoringService
 
     public const UNKNOWN_HUB_LABEL = 'Tanpa Hub / Belum Terkait';
 
+    public const UNKNOWN_WEIGHT_LABEL = 'Tidak diketahui';
+
     /**
      * Karakter pembuka sel yang dapat dieksekusi sebagai formula oleh aplikasi spreadsheet.
      *
@@ -691,7 +693,7 @@ class AdminMonitoringService
         $rows[] = self::sanitizeCsvRow([
             'Ringkasan',
             'Estimasi Berat Tercatat (kg)',
-            $kpis['known_weight_kg'] !== null ? $this->formatCsvWeight($kpis['known_weight_kg']) : 'Tidak diketahui',
+            $this->formatCsvWeight($kpis['known_weight_kg']),
             $kpis['items_without_weight_count'] > 0
                 ? "{$kpis['items_without_weight_count']} item tanpa data berat (tidak dianggap 0 kg)"
                 : 'Estimasi dari data transaksi lunas',
@@ -718,7 +720,7 @@ class AdminMonitoringService
                 $typeRow['orders_count'],
                 $typeRow['quantity_total'],
                 $typeRow['subtotal_amount'],
-                $typeRow['known_weight_kg'] !== null ? $this->formatCsvWeight($typeRow['known_weight_kg']) : 'Tidak diketahui',
+                $this->formatCsvWeight($typeRow['known_weight_kg']),
                 $typeRow['items_without_weight_count'],
             ]);
         }
@@ -743,7 +745,7 @@ class AdminMonitoringService
                 $monthRow['orders_count'],
                 $monthRow['quantity_total'],
                 $monthRow['total_amount'],
-                $monthRow['known_weight_kg'] !== null ? $this->formatCsvWeight($monthRow['known_weight_kg']) : 'Tidak diketahui',
+                $this->formatCsvWeight($monthRow['known_weight_kg']),
                 $monthRow['items_without_weight_count'],
             ]);
         }
@@ -768,7 +770,7 @@ class AdminMonitoringService
                 $regionRow['orders_count'],
                 $regionRow['quantity_total'],
                 $regionRow['subtotal_amount'],
-                $regionRow['known_weight_kg'] !== null ? $this->formatCsvWeight($regionRow['known_weight_kg']) : 'Tidak diketahui',
+                $this->formatCsvWeight($regionRow['known_weight_kg']),
                 $regionRow['items_without_weight_count'],
             ]);
         }
@@ -795,7 +797,7 @@ class AdminMonitoringService
                 $hubRow['orders_count'],
                 $hubRow['quantity_total'],
                 $hubRow['subtotal_amount'],
-                $hubRow['known_weight_kg'] !== null ? $this->formatCsvWeight($hubRow['known_weight_kg']) : 'Tidak diketahui',
+                $this->formatCsvWeight($hubRow['known_weight_kg']),
                 $hubRow['items_without_weight_count'],
             ]);
         }
@@ -804,10 +806,15 @@ class AdminMonitoringService
     }
 
     /**
-     * Format angka berat kg untuk sel CSV tanpa nol berlebih di belakang koma.
+     * Format angka berat kg untuk sel CSV tanpa nol berlebih di belakang koma,
+     * atau kembalikan label default jika berat belum tercatat.
      */
-    private function formatCsvWeight(float $weightKg): string
+    private function formatCsvWeight(?float $weightKg): string
     {
+        if ($weightKg === null) {
+            return self::UNKNOWN_WEIGHT_LABEL;
+        }
+
         return rtrim(rtrim(number_format($weightKg, 2, '.', ''), '0'), '.');
     }
 
