@@ -430,20 +430,24 @@ Admin menonaktifkan atau memulihkan visibilitas listing bermasalah dengan alasan
 
 `Listing::scopePurchasable()` dan `$listing->isPurchasable()` sekarang mensyaratkan: `moderation_status = VISIBLE`, `review_status = APPROVED`, `publish_status = ACTIVE`, `stock > 0`, penjual `ACTIVE`, dan hub `ACTIVE` (bila listing terhubung ke hub).
 
-Katalog, detail katalog, keranjang, dan checkout memakai aturan ini, jadi listing `HIDDEN` otomatis hilang tanpa perubahan di modul itu. Untuk menampilkan **alasan** listing tidak tayang, pakai `ListingModerationService::visibilityBlockers($listing)`: daftar key lang `listing-moderation.blockers.*` dengan urutan sama seperti syarat di atas. Daftar itu kosong jika dan hanya jika `isPurchasable()` bernilai true.
+Katalog, detail katalog, keranjang, dan checkout memakai aturan ini, jadi listing `HIDDEN` otomatis hilang tanpa perubahan di modul itu. Untuk menampilkan **alasan** listing tidak tayang, pakai `$listing->visibilityBlockers()` (atau `ListingModerationService::visibilityBlockers($listing)`, yang mendelegasikan ke sana): daftar key lang `listing-moderation.blockers.*` dengan urutan sama seperti syarat di atas. Daftar itu kosong jika dan hanya jika `isPurchasable()` bernilai true.
 
 ### Service
 
 ```php
 use App\Services\ListingModerationService;
+use App\Support\ModerationContext;
 use App\Support\RequestId;
 
 $moderasi = app(ListingModerationService::class);
+$konteks = new ModerationContext($admin, $alasan, RequestId::for($request)); // alasan di-trim
 
-$moderasi->deactivate($listing, $admin, $alasan, RequestId::for($request)); // VISIBLE → HIDDEN
-$moderasi->restore($listing, $admin, $alasan, RequestId::for($request));    // HIDDEN → VISIBLE
-$moderasi->visibilityBlockers($listing);                                    // list<string> key lang
+$moderasi->deactivate($listing, $konteks); // VISIBLE → HIDDEN
+$moderasi->restore($listing, $konteks);    // HIDDEN → VISIBLE
+$moderasi->visibilityBlockers($listing);   // list<string> key lang, sama dengan $listing->visibilityBlockers()
 ```
+
+Bacaan halaman admin (daftar listing, riwayat moderasi, detail, jumlah pesanan, pilihan filter) ada di `App\Services\ListingModerationQuery`.
 
 - Hanya `moderation_status` yang diubah. Tidak ada penulisan ke `orders`, `order_items`, `payments`, `payment_events`, atau `cart_items`, dan tidak ada yang dihapus. Pesanan lama tetap utuh, dan notifikasi pembayaran untuk pesanan yang sedang berjalan tetap diproses sampai lunas.
 - Berjalan di `DB::transaction` dengan `lockForUpdate` pada baris listing.
@@ -543,7 +547,7 @@ Factory riwayat tidak mengubah status listing. Untuk alur sungguhan pakai `Listi
 - Integrasi dengan alur revisi dan verifikasi hub (PBI-03) baru diuji lewat fixture `review_status`. Perlu dicek ulang setelah PBI-03 merge.
 - Kolom dan filter wilayah di halaman admin memakai `listings.region_id` saja, tanpa fallback ke wilayah penjual.
 - Tombol Nonaktifkan di form belum memakai varian danger, karena `<x-button>` belum punya varian itu. Tombol konfirmasi di dialog sudah memakai varian danger.
-- Escape LIKE di `ListingModerationService::whereContains()` disalin dari `HandlesMasterData::searchName()` (PBI-04), jadi kodenya terduplikasi.
+- Escape LIKE di `ListingModerationQuery::whereContains()` disalin dari `HandlesMasterData::searchName()` (PBI-04), jadi kodenya terduplikasi.
 - Tidak ada moderasi massal dan tidak ada hapus permanen. Listing yang punya riwayat moderasi tidak bisa dihapus (FK `restrict`).
 
 ### Tes
