@@ -226,6 +226,7 @@ Karena FK `restrict`, material, provinsi, dan akun admin yang sudah punya harga 
 Harga terbaru untuk pasangan material + provinsi adalah entri dengan `effective_date` <= **hari ini menurut WIB** (Asia/Jakarta), diurutkan `effective_date` terbaru lalu `id` terbesar.
 
 - "Hari ini" hanya dihitung di `ReferencePriceService::today()`. `config/app.php` tetap UTC.
+- Bacaan halaman admin dan publik (riwayat, daftar harga terbaru, tren, pilihan form) ada di `App\Services\ReferencePriceQuery`. `latestFor()` untuk modul lain tetap di `ReferencePriceService`.
 - Entri bertanggal berlaku di masa depan ("Terjadwal") tersimpan dan tampil di riwayat admin, tetapi belum dianggap berlaku di halaman publik maupun di `latestFor()`.
 - Daftar harga terbaru per pasangan memakai subquery berkorelasi (`ReferencePrice::latestPerPair($tanggal)`), bukan window function, supaya jalan di SQLite, MySQL 5.7/8, dan MariaDB.
 
@@ -251,7 +252,7 @@ File `routes/modules/reference-prices.php`. Tidak ada route ubah atau hapus.
 - Hanya entri yang **sudah berlaku** hari ini (WIB). Entri terjadwal tidak tampil di daftar, tabel riwayat, maupun grafik.
 - Hanya **material aktif** dan region **provinsi**. Halaman detail merespons 404 bila material nonaktif, region bukan provinsi, atau pasangan itu belum punya harga yang berlaku (termasuk bila yang ada hanya entri terjadwal).
 - **Nama penerbit tidak ditampilkan**, hanya harga, tanggal berlaku, dan sumber.
-- Daftar (`ReferencePriceService::paginateLatest()`): satu baris per pasangan (harga terbaru), urut nama material lalu nama provinsi, filter `material` dan `provinsi` (nilai yang bukan pilihan di form diabaikan), 15 per halaman.
+- Daftar (`ReferencePriceQuery::paginateLatest()`): satu baris per pasangan (harga terbaru), urut nama material lalu nama provinsi, filter `material` dan `provinsi` (nilai yang bukan pilihan di form diabaikan), 15 per halaman.
 - Detail: kartu harga terbaru, grafik tren (`trendFor()`: satu titik per tanggal berlaku, yaitu entri dengan id terbesar di tanggal itu, maksimal 12 tanggal terakhir), dan tabel riwayat (`paginatePairHistory()`: semua entri yang sudah berlaku termasuk koreksi bertanggal sama, label Berlaku/Riwayat, 15 per halaman).
 - Parameter `kembali` di URL detail membawa filter daftar untuk tautan "Kembali". Hanya `material`, `provinsi`, dan `page` berisi bilangan bulat positif yang dipakai, dan URL-nya dibangun ulang dari nama route.
 
@@ -320,8 +321,8 @@ $harga = ($listing->material && $region)
 
 - `IndonesianFormat` (`app/Support`) untuk semua tampilan uang dan tanggal, supaya formatnya sama di semua halaman.
 - `<x-reference-price.status-badge>`: label teks Berlaku/Terjadwal/Riwayat, tidak hanya warna. `statusOn()` butuh entri yang diambil dengan scope `withCurrentId($tanggal)` memakai tanggal yang sama.
-- `<x-reference-price.trend-chart>`: grafik SVG dari server tanpa JS, `role="img"` dengan `<title>` dan `<desc>` (ringkasan harga awal dan akhir), tiap titik punya tooltip `<title>`. Ambil datanya dengan `ReferencePriceService::trendFor($material, $provinsi)`, jangan query sendiri. Butuh minimal satu data (kosong ditolak dengan `InvalidArgumentException`). Bila ada lebih dari satu grafik di satu halaman, beri `id` berbeda. Tetap sediakan tabel sebagai alternatif teks.
-- Koordinat grafik dihitung `App\Support\TrendChart`. Lebar grafik mengikuti wadah, maksimal 26rem (416px); viewBox 340×200 dengan teks 12, jadi teks ±10,4px di layar 360px dan ±14,7px di desktop.
+- `<x-reference-price.trend-chart>`: grafik SVG dari server tanpa JS, `role="img"` dengan `<title>` dan `<desc>` (ringkasan harga awal dan akhir), tiap titik punya tooltip `<title>`. Ambil datanya dengan `ReferencePriceQuery::trendFor($material, $provinsi)`, jangan query sendiri. Butuh minimal satu data (kosong ditolak dengan `InvalidArgumentException`). Bila ada lebih dari satu grafik di satu halaman, beri `id` berbeda. Tetap sediakan tabel sebagai alternatif teks.
+- Koordinat grafik dihitung `App\Support\TrendChart` (sumbu harga di `App\Support\PriceAxis`). Lebar grafik mengikuti wadah, maksimal 26rem (416px); viewBox 340×200 dengan teks 12, jadi teks ±10,4px di layar 360px dan ±14,7px di desktop.
 
 ### Factory untuk tes modul lain
 
