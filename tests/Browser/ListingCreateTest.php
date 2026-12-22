@@ -88,6 +88,13 @@ class ListingCreateTest extends DuskTestCase
             'description' => 'Hub pengelolaan sampah',
             'status' => 'ACTIVE',
         ]);
+        HubMembership::create([
+            'hub_id' => $hub->id,
+            'user_id' => $warga->id,
+            'status' => HubMembershipStatus::Approved,
+            'requested_at' => now(),
+            'reviewed_at' => now(),
+        ]);
         $category = Category::factory()->forTypes(ListingType::Recyclable)->create();
         $material = Material::factory()->create(['name' => 'Plastik PET']);
 

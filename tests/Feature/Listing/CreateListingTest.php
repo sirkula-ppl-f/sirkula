@@ -10,6 +10,7 @@ use App\Models\HubMembership;
 use App\Models\Listing;
 use App\Models\Material;
 use App\Models\Region;
+use App\Models\Storefront;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -97,7 +98,7 @@ class CreateListingTest extends TestCase
             ->assertDontSee($nonaktif->name)
             ->assertDontSee($bukanPreloved->name.'</option>', false)
             ->assertSee('Material Daur Ulang')
-            ->assertDontSee('Produk Upcycle');
+            ->assertSee('Produk Upcycle');
     }
 
     public function test_warga_dapat_menyimpan_listing_sebagai_draf(): void
@@ -232,10 +233,10 @@ class CreateListingTest extends TestCase
             ->assertSessionHasErrors('harga');
     }
 
-    public function test_tipe_upcycle_belum_bisa_dibuat(): void
+    public function test_tipe_tidak_dikenal_ditolak(): void
     {
         $this->actingAs($this->warga)
-            ->post(route('listings.store'), $this->payload(['tipe' => 'UPCYCLE']))
+            ->post(route('listings.store'), $this->payload(['tipe' => 'LAINNYA']))
             ->assertSessionHasErrors('tipe');
     }
 
@@ -384,5 +385,136 @@ class CreateListingTest extends TestCase
             ->assertSessionHasErrors('kategori_id');
 
         $this->assertDatabaseCount('listings', 0);
+    }
+
+    // PBI-09: Produk Upcycle (UPCYCLE) wajib terhubung ke etalase
+
+    /** Satu akun hanya boleh punya satu etalase, jadi pakai yang sudah ada bila ada. */
+    private function etalaseWarga(): Storefront
+    {
+        return Storefront::query()->where('user_id', $this->warga->id)->first()
+            ?? Storefront::factory()->create(['user_id' => $this->warga->id]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $override
+     * @return array<string, mixed>
+     */
+    private function payloadUpcycle(array $override = []): array
+    {
+        return $this->payload(array_merge([
+            'tipe' => 'UPCYCLE',
+            'judul' => 'Tas dari Banner Bekas',
+            'kategori_id' => Category::factory()->forTypes(ListingType::Upcycle)->create()->id,
+            'storefront_id' => $this->etalaseWarga()->id,
+            'harga' => 135000,
+            'stok' => 10,
+        ], $override));
+    }
+
+    public function test_listing_upcycle_tersimpan_per_item_dengan_etalase(): void
+    {
+        $etalase = $this->etalaseWarga();
+
+        $this->actingAs($this->warga)
+            ->post(route('listings.store'), $this->payloadUpcycle(['storefront_id' => $etalase->id]))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('listings.create'));
+
+        $listing = Listing::firstOrFail();
+        $this->assertSame('UPCYCLE', $listing->listing_type);
+        $this->assertSame('ITEM', $listing->sale_unit);
+        $this->assertSame($etalase->id, (int) $listing->storefront_id);
+        $this->assertNull($listing->material_id);
+        $this->assertNull($listing->weight_per_lot_kg);
+        $this->assertSame('PENDING_REVIEW', $listing->review_status);
+        $this->assertCount(1, $listing->images);
+    }
+
+    public function test_listing_upcycle_dapat_disimpan_sebagai_draf(): void
+    {
+        $this->actingAs($this->warga)
+            ->post(route('listings.store'), $this->payloadUpcycle(['action' => 'draft']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('DRAFT', Listing::firstOrFail()->review_status);
+    }
+
+    public function test_etalase_wajib_untuk_produk_upcycle(): void
+    {
+        foreach ([null, ''] as $kosong) {
+            $this->actingAs($this->warga)
+                ->post(route('listings.store'), $this->payloadUpcycle(['storefront_id' => $kosong]))
+                ->assertSessionHasErrors('storefront_id');
+        }
+
+        $this->assertDatabaseCount('listings', 0);
+    }
+
+    public function test_etalase_milik_orang_lain_atau_tidak_ada_ditolak(): void
+    {
+        $milikOrang = Storefront::factory()->create();
+
+        foreach ([$milikOrang->id, 99999] as $id) {
+            $this->actingAs($this->warga)
+                ->post(route('listings.store'), $this->payloadUpcycle(['storefront_id' => $id]))
+                ->assertSessionHasErrors('storefront_id');
+        }
+
+        $this->assertDatabaseCount('listings', 0);
+    }
+
+    public function test_kategori_yang_tidak_berlaku_untuk_upcycle_ditolak(): void
+    {
+        // $this->category hanya berlaku untuk PRELOVED.
+        $this->actingAs($this->warga)
+            ->post(route('listings.store'), $this->payloadUpcycle(['kategori_id' => $this->category->id]))
+            ->assertSessionHasErrors('kategori_id');
+
+        $this->assertDatabaseCount('listings', 0);
+    }
+
+    public function test_material_berat_dan_etalase_diabaikan_untuk_tipe_lain(): void
+    {
+        $material = Material::factory()->create();
+        $etalase = $this->etalaseWarga();
+
+        // Barang Bekas yang mengirim etalase, material, dan berat: ketiganya tidak disimpan.
+        $this->actingAs($this->warga)
+            ->post(route('listings.store'), $this->payload([
+                'storefront_id' => $etalase->id,
+                'material_id' => $material->id,
+                'berat_per_lot' => '10',
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $listing = Listing::firstOrFail();
+        $this->assertNull($listing->storefront_id);
+        $this->assertNull($listing->material_id);
+        $this->assertNull($listing->weight_per_lot_kg);
+    }
+
+    public function test_halaman_create_menampilkan_etalase_milik_sendiri(): void
+    {
+        $etalase = Storefront::factory()->create(['user_id' => $this->warga->id, 'name' => 'Kriya Lembang']);
+        Storefront::factory()->create(['name' => 'Toko Orang Lain']);
+
+        $this->actingAs($this->warga)
+            ->get(route('listings.create'))
+            ->assertOk()
+            ->assertSee('id="storefront_id"', false)
+            ->assertSee('value="'.$etalase->id.'"', false)
+            ->assertSee('Kriya Lembang')
+            ->assertDontSee('Toko Orang Lain');
+    }
+
+    public function test_halaman_create_menawarkan_pembuatan_etalase_bila_belum_punya(): void
+    {
+        $this->actingAs($this->warga)
+            ->get(route('listings.create'))
+            ->assertOk()
+            ->assertDontSee('id="storefront_id"', false)
+            ->assertSee('Buat etalase dulu')
+            ->assertSee(route('storefront.edit'), false);
     }
 }
