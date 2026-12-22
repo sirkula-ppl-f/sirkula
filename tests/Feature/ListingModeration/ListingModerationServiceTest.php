@@ -14,6 +14,7 @@ use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\ListingModerationService;
+use App\Support\ModerationContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -86,7 +87,7 @@ class ListingModerationServiceTest extends TestCase
         ]));
 
         $this->travel(10)->minutes();
-        $moderation = $this->moderasi->deactivate($listing, $this->admin, '  '.self::ALASAN.'  ', 'req-nonaktif-0001');
+        $moderation = $this->moderasi->deactivate($listing, new ModerationContext($this->admin, '  '.self::ALASAN.'  ', 'req-nonaktif-0001'));
 
         $this->assertSame('HIDDEN', $this->statusDb($listing));
         $this->assertSame($sebelum, $this->kolomLain($listing), 'Kolom listing selain moderation_status dan updated_at tidak boleh berubah.');
@@ -118,10 +119,10 @@ class ListingModerationServiceTest extends TestCase
     public function test_memulihkan_listing_yang_disetujui_membuatnya_tayang_lagi(): void
     {
         $listing = Listing::factory()->create();
-        $this->moderasi->deactivate($listing, $this->admin, self::ALASAN, 'req-nonaktif-0002');
+        $this->moderasi->deactivate($listing, new ModerationContext($this->admin, self::ALASAN, 'req-nonaktif-0002'));
         $sebelum = $this->kolomLain($listing);
 
-        $moderation = $this->moderasi->restore($listing, $this->admin, 'Penjual sudah memperbaiki foto listing.', 'req-pulihkan-0002');
+        $moderation = $this->moderasi->restore($listing, new ModerationContext($this->admin, 'Penjual sudah memperbaiki foto listing.', 'req-pulihkan-0002'));
 
         $this->assertSame('VISIBLE', $this->statusDb($listing));
         $this->assertSame($sebelum, $this->kolomLain($listing));
@@ -139,13 +140,13 @@ class ListingModerationServiceTest extends TestCase
     public function test_memulihkan_listing_yang_revisinya_belum_disetujui_tidak_melewati_verifikasi_hub(): void
     {
         $listing = Listing::factory()->create();
-        $this->moderasi->deactivate($listing, $this->admin, self::ALASAN, 'req-nonaktif-0003');
+        $this->moderasi->deactivate($listing, new ModerationContext($this->admin, self::ALASAN, 'req-nonaktif-0003'));
 
         // Fixture alur revisi (PBI-03/07 belum ada): penjual merevisi, listing kembali menunggu verifikasi hub.
         DB::table('listings')->where('id', $listing->id)->update(['review_status' => Listing::REVIEW_PENDING]);
         $sebelum = $this->kolomLain($listing);
 
-        $moderation = $this->moderasi->restore($listing, $this->admin, 'Penjual sudah merevisi deskripsi listing.', 'req-pulihkan-0003');
+        $moderation = $this->moderasi->restore($listing, new ModerationContext($this->admin, 'Penjual sudah merevisi deskripsi listing.', 'req-pulihkan-0003'));
 
         $segar = Listing::query()->with(['seller', 'hub'])->findOrFail($listing->id);
         $this->assertSame(ListingModerationStatus::Visible, $segar->moderation_status);
@@ -166,8 +167,8 @@ class ListingModerationServiceTest extends TestCase
         // Tab lain yang masih memegang data lama (status VISIBLE).
         $tabLama = Listing::query()->findOrFail($listing->id);
 
-        $this->moderasi->deactivate($listing, $this->admin, self::ALASAN, 'req-nonaktif-0004');
-        $e = $this->ditolak(fn () => $this->moderasi->deactivate($tabLama, $this->admin, 'Alasan dari tab lama yang belum dimuat ulang.', 'req-nonaktif-0005'));
+        $this->moderasi->deactivate($listing, new ModerationContext($this->admin, self::ALASAN, 'req-nonaktif-0004'));
+        $e = $this->ditolak(fn () => $this->moderasi->deactivate($tabLama, new ModerationContext($this->admin, 'Alasan dari tab lama yang belum dimuat ulang.', 'req-nonaktif-0005')));
 
         $this->assertSame(__('listing-moderation.errors.already_hidden'), $e->getMessage());
         $this->assertSame('HIDDEN', $this->statusDb($listing));
@@ -187,7 +188,7 @@ class ListingModerationServiceTest extends TestCase
     {
         $listing = Listing::factory()->create();
 
-        $e = $this->ditolak(fn () => $this->moderasi->restore($listing, $this->admin, 'Memulihkan listing yang masih tampil.', 'req-pulihkan-0006'));
+        $e = $this->ditolak(fn () => $this->moderasi->restore($listing, new ModerationContext($this->admin, 'Memulihkan listing yang masih tampil.', 'req-pulihkan-0006')));
 
         $this->assertSame(__('listing-moderation.errors.already_visible'), $e->getMessage());
         $this->assertSame('VISIBLE', $this->statusDb($listing));
@@ -204,8 +205,8 @@ class ListingModerationServiceTest extends TestCase
         $draf = Listing::factory()->create(['review_status' => Listing::REVIEW_DRAFT, 'publish_status' => 'INACTIVE']);
         $drafTersembunyi = Listing::factory()->dinonaktifkanAdmin()->create(['review_status' => Listing::REVIEW_DRAFT]);
 
-        $nonaktif = $this->ditolak(fn () => $this->moderasi->deactivate($draf, $this->admin, self::ALASAN, 'req-draf-0001'));
-        $pulihkan = $this->ditolak(fn () => $this->moderasi->restore($drafTersembunyi, $this->admin, self::ALASAN, 'req-draf-0002'));
+        $nonaktif = $this->ditolak(fn () => $this->moderasi->deactivate($draf, new ModerationContext($this->admin, self::ALASAN, 'req-draf-0001')));
+        $pulihkan = $this->ditolak(fn () => $this->moderasi->restore($drafTersembunyi, new ModerationContext($this->admin, self::ALASAN, 'req-draf-0002')));
 
         $this->assertSame(__('listing-moderation.errors.draft'), $nonaktif->getMessage());
         $this->assertSame(__('listing-moderation.errors.draft'), $pulihkan->getMessage());
@@ -221,7 +222,7 @@ class ListingModerationServiceTest extends TestCase
         $warga = User::factory()->create();
 
         try {
-            $this->moderasi->deactivate($listing, $warga, self::ALASAN, 'req-warga-0001');
+            $this->moderasi->deactivate($listing, new ModerationContext($warga, self::ALASAN, 'req-warga-0001'));
             $this->fail('Warga tidak boleh memoderasi listing.');
         } catch (AuthorizationException $e) {
             $this->assertSame(__('listing-moderation.errors.forbidden'), $e->getMessage());
@@ -238,14 +239,14 @@ class ListingModerationServiceTest extends TestCase
 
         foreach (['', str_repeat('a', 65)] as $requestId) {
             try {
-                $this->moderasi->deactivate($listing, $this->admin, self::ALASAN, $requestId);
+                $this->moderasi->deactivate($listing, new ModerationContext($this->admin, self::ALASAN, $requestId));
                 $this->fail('Request ID tidak valid harus ditolak.');
             } catch (InvalidArgumentException) {
                 // Diharapkan.
             }
         }
 
-        $this->moderasi->deactivate($listing, $this->admin, self::ALASAN, str_repeat('a', 64));
+        $this->moderasi->deactivate($listing, new ModerationContext($this->admin, self::ALASAN, str_repeat('a', 64)));
 
         $this->assertSame(str_repeat('a', 64), ListingModeration::sole()->request_id);
     }
@@ -282,10 +283,10 @@ class ListingModerationServiceTest extends TestCase
             ->all();
         $sebelum = $potret();
 
-        $this->moderasi->deactivate($listing, $this->admin, self::ALASAN, 'req-pesanan-0001');
+        $this->moderasi->deactivate($listing, new ModerationContext($this->admin, self::ALASAN, 'req-pesanan-0001'));
         $this->assertSame($sebelum, $potret(), 'Penonaktifan tidak boleh mengubah pesanan, pembayaran, atau keranjang.');
 
-        $this->moderasi->restore($listing, $this->admin, 'Penjual sudah memperbaiki foto listing.', 'req-pesanan-0002');
+        $this->moderasi->restore($listing, new ModerationContext($this->admin, 'Penjual sudah memperbaiki foto listing.', 'req-pesanan-0002'));
         $this->assertSame($sebelum, $potret(), 'Pemulihan tidak boleh mengubah pesanan, pembayaran, atau keranjang.');
 
         $this->assertSame(2, OrderItem::query()->where('listing_id', $listing->id)->count());

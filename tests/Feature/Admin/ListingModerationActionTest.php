@@ -9,6 +9,7 @@ use App\Models\Listing;
 use App\Models\ListingModeration;
 use App\Models\User;
 use App\Services\ListingModerationService;
+use App\Support\ModerationContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RouteDefinition;
 use Illuminate\Support\Facades\DB;
@@ -59,7 +60,7 @@ class ListingModerationActionTest extends TestCase
 
     private function nonaktifkanLewatService(Listing $listing): void
     {
-        app(ListingModerationService::class)->deactivate($listing, $this->admin, self::ALASAN, 'req-persiapan-01');
+        app(ListingModerationService::class)->deactivate($listing, new ModerationContext($this->admin, self::ALASAN, 'req-persiapan-01'));
     }
 
     public function test_menonaktifkan_lewat_form_tercatat_dengan_id_permintaan_ip_dan_user_agent(): void

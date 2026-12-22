@@ -1,12 +1,14 @@
 <?php
 
-namespace App\Http\Requests\Admin;
+namespace App\Http\Requests\Admin\Concerns;
 
 use App\Rules\UniqueCaseInsensitive;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 
-class StoreMaterialRequest extends FormRequest
+/**
+ * Bagian yang sama di form tambah/ubah data master (kategori dan material).
+ */
+trait ValidatesMasterData
 {
     /**
      * Akses sudah dijaga middleware role:ADMIN di route.
@@ -27,21 +29,18 @@ class StoreMaterialRequest extends FormRequest
     }
 
     /**
+     * Aturan name (unik tanpa membedakan huruf besar/kecil di $table) dan description.
+     *
+     * Di route ubah, parameter $routeParameter berisi data yang sedang diubah, jadi namanya sendiri tidak
+     * dianggap duplikat. Di route tambah parameter itu tidak ada (null).
+     *
      * @return array<string, mixed>
      */
-    public function rules(): array
+    protected function nameAndDescriptionRules(string $table, string $routeParameter): array
     {
         return [
-            'name' => ['required', 'string', 'max:100', new UniqueCaseInsensitive('materials', 'name', $this->ignoredMaterialId())],
+            'name' => ['required', 'string', 'max:100', new UniqueCaseInsensitive($table, 'name', $this->route($routeParameter)?->id)],
             'description' => ['nullable', 'string', 'max:500'],
         ];
-    }
-
-    /**
-     * Id material yang diabaikan saat memeriksa nama unik. Diisi oleh request ubah.
-     */
-    protected function ignoredMaterialId(): ?int
-    {
-        return null;
     }
 }
