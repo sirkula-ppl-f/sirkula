@@ -8,6 +8,7 @@ use App\Models\Listing;
 use App\Models\Region;
 use App\Models\User;
 use App\Services\ListingModerationService;
+use App\Support\ModerationContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Lang;
 use Tests\TestCase;
@@ -34,7 +35,7 @@ class ListingVisibilityTest extends TestCase
 
     private function nonaktifkan(Listing $listing): void
     {
-        $this->moderasi->deactivate($listing, $this->admin, 'Foto listing tidak sesuai dengan barang.', 'req-uji-visibilitas');
+        $this->moderasi->deactivate($listing, new ModerationContext($this->admin, 'Foto listing tidak sesuai dengan barang.', 'req-uji-visibilitas'));
     }
 
     private function hub(string $status): Hub
