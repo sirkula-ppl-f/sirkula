@@ -13,7 +13,7 @@ use InvalidArgumentException;
  * - Satu titik per tanggal. Bila ada tanggal ganda, data yang datang paling akhir yang dipakai.
  * - Hanya MAX_POINTS tanggal terakhir yang dipakai, diurutkan dari lama (kiri) ke baru (kanan).
  * - Posisi x sebanding dengan selisih hari; satu titik diletakkan di tengah.
- * - Sumbu harga memakai 3–5 nilai bulat yang rapi. Bila semua harga sama (termasuk satu titik),
+ * - Sumbu harga memakai 3–5 nilai bulat yang rapi (PriceAxis). Bila semua harga sama (termasuk satu titik),
  *   rentang sumbu dibuat simetris sehingga garis datar tepat di tengah, tanpa pembagian nol.
  *
  * Ukuran: viewBox WIDTH × HEIGHT dengan teks FONT_SIZE. SVG ditampilkan selebar wadahnya, jadi teks
@@ -53,23 +53,21 @@ final class TrendChart
      */
     private const LABEL_GAP = 8;
 
-    private const MIN_TICKS = 3;
+    /**
+     * Batas area plot di viewBox. Batas kiri bergantung pada lebar label harga; lihat plotLeft().
+     */
+    public const PLOT_TOP = self::PADDING_TOP;
 
-    private const MAX_TICKS = 5;
+    public const PLOT_RIGHT = self::WIDTH - self::PADDING_RIGHT;
+
+    public const PLOT_BOTTOM = self::HEIGHT - self::PADDING_BOTTOM;
 
     /**
      * @var list<array{date: CarbonImmutable, price: int}>
      */
     private array $data;
 
-    /**
-     * @var list<int>
-     */
-    private array $tickValues;
-
-    private int $domainMin;
-
-    private int $domainMax;
+    private PriceAxis $axis;
 
     private float $plotLeft;
 
@@ -96,9 +94,9 @@ final class TrendChart
         $this->data = array_values(array_slice($byDate, -self::MAX_POINTS));
 
         $prices = array_column($this->data, 'price');
-        [$this->domainMin, $this->domainMax, $this->tickValues] = self::scale(min($prices), max($prices));
+        $this->axis = PriceAxis::for(min($prices), max($prices));
 
-        $longestLabel = max(array_map(fn (int $value) => mb_strlen(IndonesianFormat::rupiah($value)), $this->tickValues));
+        $longestLabel = max(array_map(fn (int $value) => mb_strlen(IndonesianFormat::rupiah($value)), $this->axis->ticks));
         $this->plotLeft = self::PADDING_LEFT + $longestLabel * self::FONT_SIZE * self::CHAR_WIDTH + self::LABEL_GAP;
     }
 
@@ -158,8 +156,8 @@ final class TrendChart
 
         return array_map(fn (array $point) => [
             'x' => $span === 0
-                ? $this->round($this->plotLeft + $this->plotWidth() / 2)
-                : $this->round($this->plotLeft + (self::dayNumber($point['date']) - $firstDay) / $span * $this->plotWidth()),
+                ? $this->round($this->plotLeft + (self::PLOT_RIGHT - $this->plotLeft) / 2)
+                : $this->round($this->plotLeft + (self::dayNumber($point['date']) - $firstDay) / $span * (self::PLOT_RIGHT - $this->plotLeft)),
             'y' => $this->yFor($point['price']),
             'date' => $point['date'],
             'price' => $point['price'],
@@ -192,7 +190,7 @@ final class TrendChart
                 // Garis dasar teks digeser ke bawah supaya label sejajar tengah dengan garis bantu.
                 'labelY' => $this->round($y + self::FONT_SIZE * 0.35),
             ];
-        }, $this->tickValues);
+        }, $this->axis->ticks);
     }
 
     /**
@@ -203,7 +201,7 @@ final class TrendChart
      */
     public function dateLabels(): array
     {
-        $y = $this->round($this->plotBottom() + self::FONT_SIZE + 8);
+        $y = $this->round(self::PLOT_BOTTOM + self::FONT_SIZE + 8);
         $points = $this->points();
 
         if ($this->isSinglePoint()) {
@@ -218,36 +216,19 @@ final class TrendChart
         ];
     }
 
+    /**
+     * Batas kiri area plot: setelah label harga terpanjang dan LABEL_GAP.
+     */
     public function plotLeft(): float
     {
         return $this->round($this->plotLeft);
     }
 
-    public function plotRight(): float
-    {
-        return (float) (self::WIDTH - self::PADDING_RIGHT);
-    }
-
-    public function plotTop(): float
-    {
-        return (float) self::PADDING_TOP;
-    }
-
-    public function plotBottom(): float
-    {
-        return (float) (self::HEIGHT - self::PADDING_BOTTOM);
-    }
-
-    private function plotWidth(): float
-    {
-        return $this->plotRight() - $this->plotLeft;
-    }
-
     private function yFor(int $value): float
     {
-        $ratio = ($this->domainMax - $value) / ($this->domainMax - $this->domainMin);
+        $ratio = ($this->axis->high - $value) / ($this->axis->high - $this->axis->low);
 
-        return $this->round($this->plotTop() + $ratio * ($this->plotBottom() - $this->plotTop()));
+        return $this->round(self::PLOT_TOP + $ratio * (self::PLOT_BOTTOM - self::PLOT_TOP));
     }
 
     private function round(float $value): float
@@ -261,64 +242,5 @@ final class TrendChart
     private static function dayNumber(CarbonImmutable $date): int
     {
         return intdiv(CarbonImmutable::createFromFormat('!Y-m-d', $date->format('Y-m-d'), 'UTC')->getTimestamp(), 86_400);
-    }
-
-    /**
-     * Rentang sumbu harga dan nilai label-nya.
-     *
-     * @return array{0: int, 1: int, 2: list<int>} [batas bawah, batas atas, nilai label naik]
-     */
-    private static function scale(int $min, int $max): array
-    {
-        if ($min === $max) {
-            // Rentang simetris di sekitar harga supaya garis datar berada tepat di tengah.
-            $step = self::niceStep(max(1, $min / 10));
-            $half = $min - 2 * $step >= 0 ? 2 * $step : $min;
-            $low = $min - $half;
-            $high = $min + $half;
-
-            $ticks = [];
-            for ($value = (int) ceil($low / $step) * $step; $value <= $high; $value += $step) {
-                $ticks[] = $value;
-            }
-
-            return [$low, $high, $ticks];
-        }
-
-        $step = self::niceStep(($max - $min) / (self::MAX_TICKS - 1));
-
-        while (true) {
-            $low = intdiv($min, $step) * $step;
-            $high = (int) ceil($max / $step) * $step;
-
-            if (($high - $low) / $step + 1 <= self::MAX_TICKS) {
-                break;
-            }
-
-            $step = self::niceStep($step + 1);
-        }
-
-        while (($high - $low) / $step + 1 < self::MIN_TICKS) {
-            $high += $step;
-        }
-
-        return [$low, $high, range($low, $high, $step)];
-    }
-
-    /**
-     * Langkah bulat terkecil dari deret 1, 2, 2,5, 5 × 10^n yang >= $atLeast.
-     */
-    private static function niceStep(float $atLeast): int
-    {
-        for ($magnitude = 1; ; $magnitude *= 10) {
-            foreach ([1, 2, 2.5, 5] as $factor) {
-                $step = (float) ($factor * $magnitude);
-
-                // 2,5 hanya dipakai bila hasilnya bulat (25, 250, ...).
-                if ($step === floor($step) && $step >= $atLeast) {
-                    return (int) $step;
-                }
-            }
-        }
     }
 }

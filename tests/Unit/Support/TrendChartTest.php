@@ -26,12 +26,12 @@ class TrendChartTest extends TestCase
 
     private function tengahPlotX(TrendChart $grafik): float
     {
-        return round(($grafik->plotLeft() + $grafik->plotRight()) / 2, 1);
+        return round(($grafik->plotLeft() + TrendChart::PLOT_RIGHT) / 2, 1);
     }
 
     private function tengahPlotY(TrendChart $grafik): float
     {
-        return round(($grafik->plotTop() + $grafik->plotBottom()) / 2, 1);
+        return round((TrendChart::PLOT_TOP + TrendChart::PLOT_BOTTOM) / 2, 1);
     }
 
     /**
@@ -117,7 +117,7 @@ class TrendChartTest extends TestCase
         sort($urut);
         $this->assertSame($urut, $x);
         $this->assertSame($grafik->plotLeft(), $x[0]);
-        $this->assertSame($grafik->plotRight(), $x[3]);
+        $this->assertSame((float) TrendChart::PLOT_RIGHT, $x[3]);
 
         // Harga naik → titik makin tinggi (y makin kecil).
         $y = array_column($titik, 'y');
@@ -191,9 +191,9 @@ class TrendChartTest extends TestCase
             $dalam($titik['x'] - TrendChart::POINT_RADIUS, $titik['y'] - TrendChart::POINT_RADIUS, 'titik');
             $dalam($titik['x'] + TrendChart::POINT_RADIUS, $titik['y'] + TrendChart::POINT_RADIUS, 'titik');
             $this->assertGreaterThanOrEqual($grafik->plotLeft(), $titik['x']);
-            $this->assertLessThanOrEqual($grafik->plotRight(), $titik['x']);
-            $this->assertGreaterThanOrEqual($grafik->plotTop(), $titik['y']);
-            $this->assertLessThanOrEqual($grafik->plotBottom(), $titik['y']);
+            $this->assertLessThanOrEqual(TrendChart::PLOT_RIGHT, $titik['x']);
+            $this->assertGreaterThanOrEqual(TrendChart::PLOT_TOP, $titik['y']);
+            $this->assertLessThanOrEqual(TrendChart::PLOT_BOTTOM, $titik['y']);
         }
 
         foreach ($grafik->priceTicks() as $tick) {
