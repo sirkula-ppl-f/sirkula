@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Listing;
 
+use App\Enums\HubMembershipStatus;
 use App\Enums\ListingType;
 use App\Models\Category;
 use App\Models\Hub;
+use App\Models\HubMembership;
 use App\Models\Listing;
 use App\Models\Material;
 use App\Models\Region;
@@ -32,9 +34,10 @@ class CreateListingTest extends TestCase
 
         Storage::fake('public');
 
-        $this->warga = User::factory()->create();
         $this->region = Region::create(['name' => 'Bandung', 'code' => 'BDG']);
+        $this->warga = User::factory()->create(['region_id' => $this->region->id]);
         $this->hub = $this->buatHub($this->region);
+        $this->buatKeanggotaanDisetujui($this->warga, $this->hub);
         $this->category = Category::factory()->forTypes(ListingType::Preloved)->create();
     }
 
@@ -48,6 +51,17 @@ class CreateListingTest extends TestCase
             'description' => 'Hub pengelolaan sampah',
             'status' => 'ACTIVE',
         ], $attributes));
+    }
+
+    private function buatKeanggotaanDisetujui(User $user, Hub $hub): HubMembership
+    {
+        return HubMembership::create([
+            'hub_id' => $hub->id,
+            'user_id' => $user->id,
+            'status' => HubMembershipStatus::Approved,
+            'requested_at' => now(),
+            'reviewed_at' => now(),
+        ]);
     }
 
     /**
@@ -168,6 +182,21 @@ class CreateListingTest extends TestCase
 
         $this->actingAs($this->warga)
             ->post(route('listings.store'), $this->payload(['hub_id' => $arsip->id]))
+            ->assertSessionHasErrors('hub_id');
+    }
+
+    public function test_hub_tanpa_keanggotaan_disetujui_tidak_ditampilkan_dan_ditolak(): void
+    {
+        $hubTanpaKeanggotaan = $this->buatHub($this->region, ['name' => 'Hub Belum Disetujui']);
+
+        $this->actingAs($this->warga)
+            ->get(route('listings.create'))
+            ->assertOk()
+            ->assertSee($this->hub->name)
+            ->assertDontSee($hubTanpaKeanggotaan->name);
+
+        $this->actingAs($this->warga)
+            ->post(route('listings.store'), $this->payload(['hub_id' => $hubTanpaKeanggotaan->id]))
             ->assertSessionHasErrors('hub_id');
     }
 

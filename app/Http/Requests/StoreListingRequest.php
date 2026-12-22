@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\HubMembershipStatus;
 use App\Enums\ItemCondition;
 use App\Enums\ListingType;
 use App\Models\Category;
+use App\Models\HubMembership;
 use App\Rules\ActiveMaterial;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -64,6 +66,17 @@ class StoreListingRequest extends FormRequest
                 Rule::exists('hubs', 'id')
                     ->where('region_id', $this->wilayah_id)
                     ->where('status', 'ACTIVE'),
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $approved = HubMembership::query()
+                        ->where('hub_id', $value)
+                        ->where('user_id', $this->user()?->id)
+                        ->where('status', HubMembershipStatus::Approved->value)
+                        ->exists();
+
+                    if (! $approved) {
+                        $fail(__('hub-membership.validation.approved_required', [], 'id'));
+                    }
+                },
             ],
             'deskripsi' => 'required|string',
 

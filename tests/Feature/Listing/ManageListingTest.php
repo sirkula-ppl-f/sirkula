@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Listing;
 
+use App\Enums\HubMembershipStatus;
 use App\Enums\ListingType;
 use App\Models\Category;
 use App\Models\Hub;
+use App\Models\HubMembership;
 use App\Models\Listing;
 use App\Models\Material;
 use App\Models\Region;
@@ -39,6 +41,15 @@ class ManageListingTest extends TestCase
             'status' => 'ACTIVE',
         ]);
         $this->category = Category::factory()->forTypes(ListingType::Preloved)->create();
+
+        // PBI-02: membuat/mengubah listing mensyaratkan keanggotaan Hub APPROVED.
+        HubMembership::create([
+            'hub_id' => $this->hub->id,
+            'user_id' => $this->pemilik->id,
+            'status' => HubMembershipStatus::Approved,
+            'requested_at' => now(),
+            'reviewed_at' => now(),
+        ]);
     }
 
     private function buatListing(string $review = 'DRAFT', string $publish = 'INACTIVE'): Listing
