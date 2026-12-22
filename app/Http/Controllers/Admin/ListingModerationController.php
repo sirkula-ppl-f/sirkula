@@ -12,7 +12,6 @@ use App\Http\Requests\Admin\ModerateListingRequest;
 use App\Models\Listing;
 use App\Services\ListingModerationService;
 use App\Support\RequestId;
-use DateTimeImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -32,6 +31,29 @@ class ListingModerationController extends Controller
      */
     private const SEARCH_MAX = 100;
 
+    /**
+     * Filter daftar listing: parameter query string => key filter ListingModerationService::paginateForAdmin().
+     */
+    private const LISTING_FILTER_KEYS = [
+        'cari' => 'search',
+        'tipe' => 'type',
+        'kategori' => 'category',
+        'hub' => 'hub',
+        'provinsi' => 'province',
+        'verifikasi' => 'review',
+        'moderasi' => 'moderation',
+    ];
+
+    /**
+     * Filter riwayat moderasi: parameter query string => key filter ListingModerationService::paginateModerations().
+     */
+    private const MODERATION_FILTER_KEYS = [
+        'aksi' => 'action',
+        'cari' => 'search',
+        'dari' => 'from',
+        'sampai' => 'until',
+    ];
+
     public function __construct(private ListingModerationService $moderation) {}
 
     public function index(Request $request): View|RedirectResponse
@@ -48,15 +70,7 @@ class ListingModerationController extends Controller
             'moderasi' => ListingModerationStatus::tryFrom((string) $this->queryText($request, 'moderasi')),
         ];
 
-        $listings = $this->moderation->paginateForAdmin([
-            'search' => $filters['cari'],
-            'type' => $filters['tipe'],
-            'category' => $filters['kategori'],
-            'hub' => $filters['hub'],
-            'province' => $filters['provinsi'],
-            'review' => $filters['verifikasi'],
-            'moderation' => $filters['moderasi'],
-        ]);
+        $listings = $this->moderation->paginateForAdmin($this->serviceFilters($filters, self::LISTING_FILTER_KEYS));
 
         return $this->redirectIfPageEmpty($request, $listings) ?? view('admin.listings.index', [
             'listings' => $listings,
@@ -99,12 +113,7 @@ class ListingModerationController extends Controller
             'sampai' => $this->queryDate($request, 'sampai'),
         ];
 
-        $moderations = $this->moderation->paginateModerations([
-            'action' => $filters['aksi'],
-            'search' => $filters['cari'],
-            'from' => $filters['dari'],
-            'until' => $filters['sampai'],
-        ]);
+        $moderations = $this->moderation->paginateModerations($this->serviceFilters($filters, self::MODERATION_FILTER_KEYS));
 
         return $this->redirectIfPageEmpty($request, $moderations) ?? view('admin.listings.moderations', [
             'moderations' => $moderations,
@@ -159,32 +168,5 @@ class ListingModerationController extends Controller
         $value = trim((string) $this->queryText($request, 'cari'));
 
         return $value === '' ? null : mb_substr($value, 0, self::SEARCH_MAX);
-    }
-
-    /**
-     * Id dari query string. Selain bilangan bulat positif dianggap tidak diisi.
-     */
-    private function queryId(Request $request, string $key): ?int
-    {
-        $value = $this->queryText($request, $key);
-
-        return $value !== null && ctype_digit($value) && (int) $value > 0 ? (int) $value : null;
-    }
-
-    /**
-     * Tanggal 'Y-m-d' dari query string. Tanggal yang tidak valid dianggap tidak diisi.
-     */
-    private function queryDate(Request $request, string $key): ?string
-    {
-        $value = $this->queryText($request, $key);
-
-        if ($value === null) {
-            return null;
-        }
-
-        // Tanggal yang meluap (misalnya 2026-13-45) ikut ditolak karena hasil format-nya berbeda.
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-
-        return $date !== false && $date->format('Y-m-d') === $value ? $value : null;
     }
 }

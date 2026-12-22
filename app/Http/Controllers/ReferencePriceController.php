@@ -25,6 +25,14 @@ class ReferencePriceController extends Controller
      */
     private const BACK_KEYS = ['material', 'provinsi', 'page'];
 
+    /**
+     * Filter daftar: parameter query string => key filter ReferencePriceService::paginateLatest().
+     */
+    private const FILTER_KEYS = [
+        'material' => 'material',
+        'provinsi' => 'region',
+    ];
+
     public function __construct(private ReferencePriceService $prices) {}
 
     public function index(Request $request): View|RedirectResponse
@@ -39,10 +47,7 @@ class ReferencePriceController extends Controller
             'provinsi' => $this->optionId($request, 'provinsi', $provinces),
         ];
 
-        $prices = $this->prices->paginateLatest([
-            'material' => $filters['material'],
-            'region' => $filters['provinsi'],
-        ]);
+        $prices = $this->prices->paginateLatest($this->serviceFilters($filters, self::FILTER_KEYS));
 
         return $this->redirectIfPageEmpty($request, $prices) ?? view('reference-prices.index', [
             'prices' => $prices,
@@ -126,13 +131,5 @@ class ReferencePriceController extends Controller
         }
 
         return $query;
-    }
-
-    /**
-     * Bilangan bulat positif dari teks berisi angka saja, selain itu null.
-     */
-    private function positiveInt(mixed $value): ?int
-    {
-        return is_string($value) && ctype_digit($value) && (int) $value > 0 ? (int) $value : null;
     }
 }
