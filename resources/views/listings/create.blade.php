@@ -120,26 +120,6 @@
                         </div>
                     </div>
 
-<<<<<<< HEAD
-                    <!-- Kondisi -->
-                    <div>
-                        <label for="kondisi" class="{{ $kelasLabel }}">Kondisi</label>
-                        <select name="kondisi" id="kondisi" class="{{ $kelas('kondisi') }}">
-                            <option value="">Pilih kondisi</option>
-                            @foreach ($conditions as $condition)
-                                <option value="{{ $condition->value }}" @selected(old('kondisi', $listing?->item_condition?->value ?? $listing?->item_condition) === $condition->value)>{{ $condition->value }}</option>
-                            @endforeach
-                        </select>
-                        @error('kondisi') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
-                    </div>
-
-                    <!-- Harga & Stok -->
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                            <label for="harga_tampil" class="{{ $kelasLabel }}" data-label-harga>{{ $daurUlang ? 'Harga per lot (Rp)' : 'Harga jual (Rp)' }}</label>
-                            <input type="text" inputmode="numeric" id="harga_tampil" autocomplete="off"
-                                   placeholder="{{ $daurUlang ? 'Contoh: 112.500' : 'Contoh: 850.000' }}" data-placeholder-preloved="Contoh: 850.000" data-placeholder-recyclable="Contoh: 112.500"
-=======
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <!-- Harga -->
                         <div>
@@ -147,45 +127,20 @@
                             <input type="text" inputmode="numeric" id="harga_tampil" autocomplete="off"
                                    placeholder="{{ $daurUlang ? '112.500' : '850.000' }}"
                                    data-placeholder-preloved="850.000" data-placeholder-recyclable="112.500"
->>>>>>> develop
                                    value="{{ old('harga', $listing?->price) !== null ? number_format((int) old('harga', $listing?->price), 0, ',', '.') : '' }}"
                                    class="{{ $kelas('harga') }}">
                             <input type="hidden" name="harga" id="harga" value="{{ old('harga', $listing?->price) }}">
                             @error('harga') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
                         </div>
 
+                        <!-- Stok -->
                         <div>
-<<<<<<< HEAD
-                            <label for="stok" class="{{ $kelasLabel }}" data-label-stok>{{ $daurUlang ? 'Stok (lot)' : 'Stok (item)' }}</label>
-=======
                             <label for="stok" class="{{ $kelasLabel }}" data-label-stok>{{ $daurUlang ? 'Stok (lot)' : 'Stok' }}</label>
->>>>>>> develop
                             <input type="number" name="stok" id="stok" value="{{ old('stok', $listing?->stock ?? 1) }}" min="1" step="1"
                                    class="{{ $kelas('stok') }}">
                             @error('stok') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
                         </div>
 
-<<<<<<< HEAD
-                    <!-- Wilayah -->
-                    <div>
-                        <label for="wilayah_id" class="{{ $kelasLabel }}">Wilayah</label>
-                        <select name="wilayah_id" id="wilayah_id" class="{{ $kelas('wilayah_id') }}">
-                            <option value="">Pilih provinsi dan kota/kabupaten</option>
-                            @foreach($regions as $region)
-                                <option value="{{ $region->id }}" @selected(old('wilayah_id', $listing?->region_id) == $region->id)>{{ $region->name }}</option>
-                            @endforeach
-                        </select>
-                        @error('wilayah_id') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
-                    </div>
-
-                    <!-- Hub komunitas (opsi diisi JavaScript sesuai wilayah) -->
-                    <div>
-                        <label for="hub_id" class="{{ $kelasLabel }}">Hub komunitas</label>
-                        <select name="hub_id" id="hub_id" class="{{ $kelas('hub_id') }}">
-                            <option value="">Pilih Hub dengan keanggotaan aktif</option>
-                        </select>
-                        @error('hub_id') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
-=======
                         <!-- Kondisi -->
                         <div>
                             <label for="kondisi" class="{{ $kelasLabel }}">Kondisi</label>
@@ -222,33 +177,22 @@
                             </select>
                             @error('hub_id') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
                         </div>
->>>>>>> develop
                     </div>
 
                     <!-- Deskripsi -->
                     <div>
                         <label for="deskripsi" class="{{ $kelasLabel }}">Deskripsi</label>
                         <textarea name="deskripsi" id="deskripsi" rows="3"
-<<<<<<< HEAD
-                                  placeholder="Jelaskan kondisi, detail, dan informasi penting..."
-=======
                                   placeholder="{{ $daurUlang ? 'Botol PET bersih, tutup dan label sudah dilepas...' : 'Sepeda lipat 16 inci, rem dan rantai normal...' }}"
                                   data-placeholder-preloved="Sepeda lipat 16 inci, rem dan rantai normal..."
                                   data-placeholder-recyclable="Botol PET bersih, tutup dan label sudah dilepas..."
->>>>>>> develop
                                   class="{{ $kelas('deskripsi') }}">{{ old('deskripsi', $listing?->description) }}</textarea>
                         @error('deskripsi') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
                     </div>
 
-<<<<<<< HEAD
-                    <!-- Foto produk -->
-                    <div>
-                        <span class="{{ $kelasLabel }}" id="foto-label">Foto produk (1–5 foto, JPEG/PNG, maksimal 2 MB per foto)</span>
-=======
                     <!-- Foto -->
                     <div>
                         <label class="{{ $kelasLabel }}">Foto (<span id="foto-count">0</span> dari 5)</label>
->>>>>>> develop
 
                         @if ($listing && $listing->images->isNotEmpty())
                             <div class="mb-3 flex flex-wrap gap-3">
@@ -261,21 +205,6 @@
                             <p class="mb-2 text-xs text-gray-500">Unggah foto baru jika ingin mengganti seluruh foto lama.</p>
                         @endif
 
-<<<<<<< HEAD
-                        <div id="foto-preview-container" aria-labelledby="foto-label"
-                             class="flex min-h-24 flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
-                            <button type="button" id="btn-add-foto" class="flex h-20 w-20 items-center justify-center rounded-lg border-2 border-dashed border-emerald-400 bg-white text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-50">
-                                + Foto
-                            </button>
-                        </div>
-
-                        <input type="file" id="fotos" name="fotos[]" multiple accept="image/jpeg,image/png" class="hidden">
-
-                        <p class="mt-2 text-xs text-gray-500">
-                            Foto akan diproses ulang dan metadata lokasi dihapus. <span id="foto-count">0</span> dari 5 foto dipilih.
-                        </p>
-
-=======
                         <div class="flex flex-wrap gap-3" id="foto-preview-container">
                             <button type="button" id="btn-add-foto" class="flex h-24 w-24 items-center justify-center rounded-lg border-2 border-dashed border-gray-300 text-sm font-medium text-gray-500 transition-colors hover:bg-gray-50">
                                 + Foto
@@ -284,23 +213,11 @@
                         <p class="mt-2 text-xs text-gray-500">JPEG/PNG, maks 2 MB per foto. Metadata lokasi dihapus otomatis.</p>
 
                         <input type="file" id="fotos" name="fotos[]" multiple accept="image/jpeg,image/png" class="hidden">
->>>>>>> develop
                         @error('fotos') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
                         @error('fotos.*') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
                     </div>
                 </div>
 
-<<<<<<< HEAD
-                    <!-- Tombol -->
-                    <div class="flex flex-wrap gap-3 pt-1">
-                        <button type="submit" name="action" value="draft" class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-xs font-bold text-brand-700 shadow-sm transition hover:bg-gray-50">
-                            Simpan sebagai Draf
-                        </button>
-                        <button type="submit" name="action" value="submit" class="rounded-lg bg-brand-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-700">
-                            Ajukan Verifikasi
-                        </button>
-                    </div>
-=======
                 <!-- Tombol Aksi -->
                 <div class="mt-6 flex flex-row-reverse justify-end gap-3 border-t border-gray-100 pt-5">
                     <button type="submit" name="action" value="submit" class="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700">
@@ -309,31 +226,10 @@
                     <button type="submit" name="action" value="draft" class="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-semibold text-gray-800 shadow-sm transition hover:bg-gray-50">
                         Simpan sebagai Draf
                     </button>
->>>>>>> develop
                 </div>
             </section>
 
             <!-- KARTU KANAN: PANDUAN -->
-<<<<<<< HEAD
-            <aside class="rounded-xl border border-gray-200 bg-white p-6">
-                <h2 class="text-lg font-bold text-gray-900">Panduan membuat listing</h2>
-                <span class="mt-3 inline-block rounded-full bg-brand-100 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-brand-700">Wajib diverifikasi</span>
-
-                <ol class="mt-3 space-y-2 text-xs text-gray-600">
-                    <li>1. Gunakan judul yang jelas dan spesifik.</li>
-                    <li>2. Cantumkan kondisi dan jumlah stok yang benar.</li>
-                    <li>3. Unggah foto asli yang memperlihatkan produk.</li>
-                    <li>4. Pastikan Hub yang dipilih merupakan keanggotaan aktif.</li>
-                </ol>
-
-                <div class="mt-3"><x-guide-tip placement="listing_form" /></div>
-
-                <hr class="my-4 border-gray-200">
-
-                <h3 class="text-sm font-bold text-gray-900">Harga acuan material</h3>
-                <p class="mt-1 text-xs text-gray-500">Harga acuan hanya sebagai pembanding. Harga jual tetap ditentukan oleh penjual.</p>
-                <a href="{{ route('reference-prices.index') }}" class="mt-3 inline-block rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-bold text-brand-700 shadow-sm hover:bg-gray-50">Lihat Harga Acuan</a>
-=======
             <aside class="space-y-4">
                 <div class="rounded-xl border border-brand-100 bg-brand-50 p-5" data-panduan="PRELOVED" @if ($daurUlang) hidden @endif>
                     <h2 class="font-bold text-brand-700">Panduan: Barang Bekas</h2>
@@ -359,17 +255,12 @@
                         Lihat Harga Acuan
                     </a>
                 </div>
->>>>>>> develop
             </aside>
         </div>
     </form>
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-<<<<<<< HEAD
-
-=======
->>>>>>> develop
             // 1. UPLOAD FOTO (akumulatif, maks 5)
             const MAX_FOTO = 5;
             const MAX_SIZE = 2 * 1024 * 1024;
@@ -390,11 +281,7 @@
 
                 selected.forEach((file, i) => {
                     const box = document.createElement('div');
-<<<<<<< HEAD
-                    box.className = 'foto-box relative h-20 w-20 overflow-hidden rounded-lg border border-gray-200 bg-white';
-=======
                     box.className = 'foto-box relative h-24 w-24 overflow-hidden rounded-lg border border-gray-200';
->>>>>>> develop
 
                     const img = document.createElement('img');
                     img.src = URL.createObjectURL(file);
@@ -404,11 +291,7 @@
                     rm.type = 'button';
                     rm.textContent = '×';
                     rm.setAttribute('aria-label', 'Hapus foto');
-<<<<<<< HEAD
-                    rm.className = 'absolute right-1 top-1 h-5 w-5 rounded-full bg-black/60 text-center text-xs leading-5 text-white';
-=======
                     rm.className = 'absolute top-1 right-1 h-5 w-5 rounded-full bg-black/60 text-center text-xs leading-5 text-white';
->>>>>>> develop
                     rm.addEventListener('click', () => {
                         selected.splice(i, 1);
                         syncInput();
@@ -454,7 +337,6 @@
 
             const wilayahSelect = document.getElementById('wilayah_id');
             const hubSelect = document.getElementById('hub_id');
-            const PLACEHOLDER_HUB = 'Pilih Hub dengan keanggotaan aktif';
 
             function renderHubs() {
                 const regionId = wilayahSelect.value;
@@ -462,11 +344,7 @@
                 hubSelect.innerHTML = '';
 
                 if (!regionId) {
-<<<<<<< HEAD
-                    hubSelect.add(new Option(PLACEHOLDER_HUB, ''));
-=======
                     hubSelect.add(new Option('Pilih wilayah dulu', ''));
->>>>>>> develop
                     hubSelect.disabled = true;
                     return;
                 }
@@ -480,7 +358,7 @@
                 }
 
                 hubSelect.disabled = false;
-                hubSelect.add(new Option(PLACEHOLDER_HUB, ''));
+                hubSelect.add(new Option('Pilih Hub', ''));
                 filtered.forEach(h => {
                     hubSelect.add(new Option(h.name, h.id, false, String(h.id) === dipilih));
                 });
@@ -520,25 +398,15 @@
             function terapkanTipe(tipe) {
                 const daurUlang = tipe === 'RECYCLABLE';
 
-<<<<<<< HEAD
-                // Field khusus tipe: disembunyikan sekaligus dinonaktifkan agar tidak ikut terkirim.
-=======
->>>>>>> develop
                 document.querySelectorAll('[data-khusus]').forEach(el => {
                     const aktif = el.dataset.khusus === tipe;
                     el.hidden = !aktif;
                     el.querySelectorAll('input, select, textarea').forEach(f => f.disabled = !aktif);
                 });
-<<<<<<< HEAD
-
-                labelHarga.textContent = daurUlang ? 'Harga per lot (Rp)' : 'Harga jual (Rp)';
-                labelStok.textContent = daurUlang ? 'Stok (lot)' : 'Stok (item)';
-=======
                 document.querySelectorAll('[data-panduan]').forEach(el => el.hidden = el.dataset.panduan !== tipe);
 
                 labelHarga.textContent = daurUlang ? 'Harga per lot (Rp)' : 'Harga (Rp)';
                 labelStok.textContent = daurUlang ? 'Stok (lot)' : 'Stok';
->>>>>>> develop
                 document.querySelectorAll('[data-placeholder-recyclable]').forEach(el => {
                     el.placeholder = daurUlang ? el.dataset.placeholderRecyclable : el.dataset.placeholderPreloved;
                 });
