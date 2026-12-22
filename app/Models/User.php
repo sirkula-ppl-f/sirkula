@@ -80,6 +80,16 @@ class User extends Authenticatable
         return $this->role === UserRole::Admin;
     }
 
+    /**
+     * Role akun sama dengan $role (enum UserRole atau nilainya, misalnya 'ADMIN').
+     */
+    public function hasRole(string|UserRole $role): bool
+    {
+        $value = $role instanceof UserRole ? $role->value : $role;
+
+        return $this->role?->value === $value;
+    }
+
     public function isActive(): bool
     {
         return $this->status === UserStatus::Active;
