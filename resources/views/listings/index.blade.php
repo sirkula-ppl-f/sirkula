@@ -1,5 +1,4 @@
 <x-layouts.app>
-    <a href="{{ route('profil.edit') }}" class="font-medium text-brand-700">&larr; Kembali ke Profil</a>
     <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div>
             <h1 class="text-3xl font-bold">Listing Saya</h1>

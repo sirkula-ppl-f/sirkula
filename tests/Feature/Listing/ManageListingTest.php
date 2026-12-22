@@ -2,12 +2,15 @@
 
 namespace Tests\Feature\Listing;
 
+use App\Enums\HubMembershipStatus;
 use App\Enums\ListingType;
 use App\Models\Category;
 use App\Models\Hub;
+use App\Models\HubMembership;
 use App\Models\Listing;
 use App\Models\Material;
 use App\Models\Region;
+use App\Models\Storefront;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -39,6 +42,15 @@ class ManageListingTest extends TestCase
             'status' => 'ACTIVE',
         ]);
         $this->category = Category::factory()->forTypes(ListingType::Preloved)->create();
+
+        // PBI-02: membuat/mengubah listing mensyaratkan keanggotaan Hub APPROVED.
+        HubMembership::create([
+            'hub_id' => $this->hub->id,
+            'user_id' => $this->pemilik->id,
+            'status' => HubMembershipStatus::Approved,
+            'requested_at' => now(),
+            'reviewed_at' => now(),
+        ]);
     }
 
     private function buatListing(string $review = 'DRAFT', string $publish = 'INACTIVE'): Listing
@@ -282,5 +294,115 @@ class ManageListingTest extends TestCase
         $this->assertSame('PRELOVED', $listing->listing_type);
         $this->assertNull($listing->material_id);
         $this->assertNull($listing->weight_per_lot_kg);
+    }
+
+    // PBI-09: ubah listing Produk Upcycle
+
+    private function buatListingUpcycle(?Storefront $etalase = null): Listing
+    {
+        $etalase ??= Storefront::factory()->create(['user_id' => $this->pemilik->id]);
+
+        return Listing::create([
+            'user_id' => $this->pemilik->id,
+            'listing_type' => 'UPCYCLE',
+            'title' => 'Tas Lama',
+            'category_id' => Category::factory()->forTypes(ListingType::Upcycle)->create()->id,
+            'item_condition' => 'Baik',
+            'price' => 135000,
+            'stock' => 10,
+            'sale_unit' => 'ITEM',
+            'storefront_id' => $etalase->id,
+            'hub_id' => $this->hub->id,
+            'region_id' => $this->region->id,
+            'description' => 'Tas dari banner bekas.',
+            'review_status' => 'DRAFT',
+            'publish_status' => 'INACTIVE',
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function payloadUpcycle(Listing $listing, array $override = []): array
+    {
+        return array_merge($this->payload(), [
+            'tipe' => 'UPCYCLE',
+            'kategori_id' => $listing->category_id,
+            'storefront_id' => $listing->storefront_id,
+        ], $override);
+    }
+
+    public function test_pemilik_dapat_mengubah_listing_upcycle_dan_etalase_tetap_terhubung(): void
+    {
+        $listing = $this->buatListingUpcycle();
+
+        $this->actingAs($this->pemilik)
+            ->put(route('listings.update', $listing), $this->payloadUpcycle($listing, ['judul' => 'Tas Baru', 'harga' => 150000]))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('listings.index'));
+
+        $listing->refresh();
+        $this->assertSame('Tas Baru', $listing->title);
+        $this->assertSame(150000, (int) $listing->price);
+        $this->assertSame('UPCYCLE', $listing->listing_type);
+        $this->assertNotNull($listing->storefront_id);
+        $this->assertNull($listing->material_id);
+    }
+
+    public function test_ubah_listing_upcycle_tetap_mewajibkan_etalase_milik_sendiri(): void
+    {
+        $listing = $this->buatListingUpcycle();
+        $milikOrang = Storefront::factory()->create();
+
+        foreach ([null, $milikOrang->id] as $id) {
+            $this->actingAs($this->pemilik)
+                ->put(route('listings.update', $listing), $this->payloadUpcycle($listing, ['storefront_id' => $id]))
+                ->assertSessionHasErrors('storefront_id');
+        }
+
+        $this->assertNotSame($milikOrang->id, (int) $listing->refresh()->storefront_id);
+    }
+
+    public function test_tipe_upcycle_tidak_bisa_diganti_saat_edit(): void
+    {
+        $listing = $this->buatListingUpcycle();
+
+        $this->actingAs($this->pemilik)
+            ->put(route('listings.update', $listing), $this->payload() + ['kategori_id' => $this->category->id])
+            ->assertSessionHasErrors('tipe');
+
+        $listing->refresh();
+        $this->assertSame('UPCYCLE', $listing->listing_type);
+        $this->assertSame('Tas Lama', $listing->title);
+        $this->assertNotNull($listing->storefront_id);
+    }
+
+    public function test_listing_preloved_tidak_bisa_diganti_menjadi_upcycle_saat_edit(): void
+    {
+        $listing = $this->buatListing();
+        $etalase = Storefront::factory()->create(['user_id' => $this->pemilik->id]);
+
+        $this->actingAs($this->pemilik)
+            ->put(route('listings.update', $listing), array_merge($this->payload(), [
+                'tipe' => 'UPCYCLE',
+                'kategori_id' => Category::factory()->forTypes(ListingType::Upcycle)->create()->id,
+                'storefront_id' => $etalase->id,
+            ]))
+            ->assertSessionHasErrors('tipe');
+
+        $listing->refresh();
+        $this->assertSame('PRELOVED', $listing->listing_type);
+        $this->assertNull($listing->storefront_id);
+    }
+
+    public function test_halaman_edit_listing_upcycle_menampilkan_etalase_terpilih(): void
+    {
+        $etalase = Storefront::factory()->create(['user_id' => $this->pemilik->id, 'name' => 'Kriya Lembang']);
+        $listing = $this->buatListingUpcycle($etalase);
+
+        $this->actingAs($this->pemilik)
+            ->get(route('listings.edit', $listing))
+            ->assertOk()
+            ->assertSee('Tas Lama')
+            ->assertSee('Kriya Lembang')
+            ->assertSee('value="'.$etalase->id.'" selected', false);
     }
 }

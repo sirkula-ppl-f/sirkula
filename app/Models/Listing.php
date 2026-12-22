@@ -87,6 +87,16 @@ class Listing extends Model
     }
 
     /**
+     * Relasi ke etalase (khusus listing produk upcycle).
+     *
+     * @return BelongsTo<Storefront, $this>
+     */
+    public function storefront(): BelongsTo
+    {
+        return $this->belongsTo(Storefront::class);
+    }
+
+    /**
      * Relasi ke hub komunitas verifikator.
      *
      * @return BelongsTo<Hub, $this>

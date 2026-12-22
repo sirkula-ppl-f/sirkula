@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
@@ -24,12 +25,30 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
+     * Etalase milik warga (satu etalase per akun, FR-009).
+     *
+     * @return HasOne<Storefront, $this>
+     */
+    public function storefront(): HasOne
+    {
+        return $this->hasOne(Storefront::class);
+    }
+
+    /**
      * Penugasan pengguna sebagai pengelola Hub.
      * Digunakan oleh PBI-01 dan SP-26.
      */
     public function hubAssignments(): HasMany
     {
         return $this->hasMany(HubManager::class);
+    }
+
+    /**
+     * Pengajuan dan keanggotaan pengguna pada Hub komunitas.
+     */
+    public function hubMemberships(): HasMany
+    {
+        return $this->hasMany(HubMembership::class);
     }
 
     /**

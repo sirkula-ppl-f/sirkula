@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\HubMembershipStatus;
 use App\Enums\ItemCondition;
 use App\Enums\ListingType;
 use App\Http\Requests\StoreListingRequest;
@@ -54,6 +55,7 @@ class ListingController extends Controller
         $this->pastikanBisaDiubah($listing);
 
         $daurUlang = $listing->listing_type === 'RECYCLABLE';
+        $upcycle = $request->tipe === ListingType::Upcycle->value;
 
         $listing->update([
             'title' => $request->judul,
@@ -63,6 +65,7 @@ class ListingController extends Controller
             'stock' => $request->stok,
             'material_id' => $daurUlang ? $request->material_id : null,
             'weight_per_lot_kg' => $daurUlang ? $request->berat_per_lot : null,
+            'storefront_id' => $upcycle ? $request->storefront_id : null,
             'hub_id' => $request->hub_id,
             'region_id' => $request->wilayah_id,
             'description' => $request->deskripsi,
@@ -114,8 +117,10 @@ class ListingController extends Controller
 
     public function create()
     {
-        // TODO: ganti ke hub dengan keanggotaan APPROVED setelah PBI-02 merge
         $hubs = Hub::active()
+            ->whereHas('memberships', fn ($query) => $query
+                ->where('user_id', Auth::id())
+                ->where('status', HubMembershipStatus::Approved->value))
             ->orderBy('name')
             ->get(['id', 'name', 'region_id']);
 
@@ -135,8 +140,9 @@ class ListingController extends Controller
         $materials = Material::query()->active()->orderBy('name')->get(['id', 'name']);
         $regions = Region::orderBy('name')->get();
         $conditions = ItemCondition::cases();
+        $storefront = Auth::user()->storefront;
 
-        return view('listings.create', compact('hubs', 'categories', 'materials', 'regions', 'conditions', 'types'));
+        return view('listings.create', compact('hubs', 'categories', 'materials', 'regions', 'conditions', 'types', 'storefront'));
     }
 
     public function store(StoreListingRequest $request)
@@ -145,6 +151,7 @@ class ListingController extends Controller
 
         DB::transaction(function () use ($request, $statusListing) {
             $daurUlang = $request->tipe === 'RECYCLABLE';
+            $upcycle = $request->tipe === ListingType::Upcycle->value;
 
             $listing = Listing::create([
                 'user_id' => Auth::id(),
@@ -157,6 +164,7 @@ class ListingController extends Controller
                 'sale_unit' => $daurUlang ? 'LOT' : 'ITEM',
                 'material_id' => $daurUlang ? $request->material_id : null,
                 'weight_per_lot_kg' => $daurUlang ? $request->berat_per_lot : null,
+                'storefront_id' => $upcycle ? $request->storefront_id : null,
                 'hub_id' => $request->hub_id,
                 'region_id' => $request->wilayah_id,
                 'description' => $request->deskripsi,

@@ -267,6 +267,16 @@
                     {{-- Informasi Penjual --}}
                     <div class="mt-5 rounded-xl border border-gray-200 bg-gray-50/60 p-4 text-sm">
                         <p class="text-xs text-gray-500">Penjual</p>
+                        @if ($listing->storefront)
+                        <a
+                            href="{{ route('storefront.show', $listing->storefront->slug) }}"
+                            dusk="catalog-storefront-link"
+                            class="mt-2 inline-flex items-center text-sm font-semibold text-brand-700 hover:underline"
+                        >
+                            Lihat etalase: {{ $listing->storefront->name }} &rarr;
+                        </a>
+                        @endif
+                        </div>
                         <p class="mt-0.5 font-semibold text-gray-900">
                             {{ $listing->seller?->name ?? 'Belum tersedia' }}
                         </p>

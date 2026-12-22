@@ -1,0 +1,46 @@
+<?php
+
+return [
+    'nav' => 'Keanggotaan Hub',
+    'manager_nav' => 'Pengajuan Anggota',
+    'title' => 'Keanggotaan Hub',
+    'description' => 'Ajukan keanggotaan ke Hub aktif di wilayah profil Anda.',
+    'profile_required' => 'Pilih wilayah pada profil terlebih dahulu agar Hub yang tersedia dapat ditampilkan.',
+    'empty' => 'Belum ada Hub aktif di wilayah Anda.',
+    'request' => 'Ajukan Keanggotaan',
+    'request_again' => 'Ajukan Ulang',
+    'requested_at' => 'Diajukan :date',
+    'review_reason' => 'Alasan: :reason',
+    'manager' => [
+        'title' => 'Pengajuan Keanggotaan Hub',
+        'description' => 'Tinjau pengajuan warga untuk Hub yang Anda kelola.',
+        'empty' => 'Tidak ada pengajuan yang menunggu keputusan.',
+        'resident' => 'Warga',
+        'hub' => 'Hub',
+        'region' => 'Wilayah',
+        'requested_at' => 'Tanggal Pengajuan',
+        'decision' => 'Keputusan',
+        'reason_placeholder' => 'Alasan penolakan (wajib jika ditolak)',
+        'approve' => 'Setujui',
+        'reject' => 'Tolak',
+    ],
+    'status' => [
+        'PENDING' => 'Menunggu',
+        'APPROVED' => 'Disetujui',
+        'REJECTED' => 'Ditolak',
+    ],
+    'validation' => [
+        'inactive_hub' => 'Hub tidak aktif dan tidak dapat menerima pengajuan.',
+        'region_mismatch' => 'Anda hanya dapat bergabung dengan Hub di wilayah profil Anda.',
+        'already_pending' => 'Pengajuan keanggotaan masih menunggu keputusan.',
+        'already_approved' => 'Anda sudah menjadi anggota Hub ini.',
+        'invalid_decision' => 'Keputusan keanggotaan tidak valid.',
+        'not_pending' => 'Pengajuan ini sudah diproses.',
+        'reason_required' => 'Alasan wajib diisi saat menolak pengajuan.',
+        'approved_required' => 'Pilih Hub aktif tempat Anda telah menjadi anggota yang disetujui.',
+    ],
+    'flash' => [
+        'requested' => 'Pengajuan keanggotaan berhasil dikirim.',
+        'reviewed' => 'Pengajuan keanggotaan berhasil diperbarui menjadi :status.',
+    ],
+];
