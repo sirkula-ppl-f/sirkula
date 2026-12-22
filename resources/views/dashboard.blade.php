@@ -8,6 +8,7 @@
             <div class="mt-4 flex gap-3">
                 <a href="{{ route('listings.create') }}" class="rounded-lg bg-brand-700 px-4 py-2 text-white">Buat Listing</a>
                 <a href="{{ route('listings.index') }}" class="rounded-lg border border-gray-300 px-4 py-2">Listing Saya</a>
+                <a href="{{ route('storefront.edit') }}" class="rounded-lg border border-gray-300 px-4 py-2" dusk="dashboard-etalase">Etalase Saya</a>
             </div>
         @endunless
         <div class="mt-6">
