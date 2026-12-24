@@ -24,7 +24,7 @@ class ListingController extends Controller
 {
     public function index()
     {
-        $semua = Listing::where('user_id', Auth::id())->latest('updated_at')->get()
+        $semua = Listing::where('user_id', Auth::id())->with('reviews')->latest('updated_at')->get()
             ->each(fn (Listing $l) => $l->tab = match (true) {
                 $l->publish_status === 'ARCHIVED' => 'arsip',
                 $l->review_status === 'DRAFT' => 'draf',

@@ -46,7 +46,7 @@ class ListingVerificationController extends Controller
 
         return redirect()
             ->route('manager.listing-verification.index')
-            ->with('success', __('listing-verification.flash.reviewed', [
+            ->with('status', __('listing-verification.flash.reviewed', [
                 'action' => $action->label(),
             ], 'id'));
     }

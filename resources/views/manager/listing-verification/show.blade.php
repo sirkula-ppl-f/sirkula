@@ -1,9 +1,13 @@
+@use('App\Enums\ListingType')
 @use('App\Services\ListingVerificationService')
 @use('App\Support\IndonesianFormat')
 @use('Illuminate\Support\Facades\Storage')
 
 @php
     $primaryImage = $listing->images->firstWhere('is_primary', true) ?? $listing->images->first();
+    $otherImages = $primaryImage ? $listing->images->where('id', '!=', $primaryImage->id) : collect();
+    $listingType = ListingType::tryFrom((string) $listing->listing_type);
+    $isLot = $listing->sale_unit === 'LOT';
     $sectionClass = 'rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200';
 @endphp
 
@@ -28,6 +32,17 @@
                                 alt="{{ __('listing-verification.fields.photo', ['title' => $listing->title], 'id') }}"
                                 class="aspect-4/3 w-full rounded-lg object-cover ring-1 ring-gray-200"
                             >
+                            @if ($otherImages->isNotEmpty())
+                                <div class="mt-2 grid grid-cols-4 gap-2">
+                                    @foreach ($otherImages as $image)
+                                        <img
+                                            src="{{ Storage::url($image->path_foto) }}"
+                                            alt="{{ __('listing-verification.fields.photo', ['title' => $listing->title], 'id') }}"
+                                            class="aspect-square w-full rounded object-cover ring-1 ring-gray-200"
+                                        >
+                                    @endforeach
+                                </div>
+                            @endif
                         @else
                             <div class="flex aspect-4/3 items-center justify-center rounded-lg bg-gray-100 text-sm text-gray-500">
                                 {{ __('listing-verification.fields.no_photo', [], 'id') }}
@@ -37,20 +52,42 @@
 
                     <dl class="grid min-w-0 flex-1 gap-4 text-sm sm:grid-cols-2">
                         <div>
+                            <dt class="text-gray-500">{{ __('listing-verification.fields.type', [], 'id') }}</dt>
+                            <dd class="text-gray-900">{{ $listingType?->label() ?? ($listing->listing_type ?: '-') }}</dd>
+                        </div>
+                        <div>
                             <dt class="text-gray-500">{{ __('listing-verification.fields.category', [], 'id') }}</dt>
                             <dd class="text-gray-900">{{ $listing->category?->name ?? '-' }}</dd>
                         </div>
+                        @if ($listing->material)
+                            <div>
+                                <dt class="text-gray-500">{{ __('listing-verification.fields.material', [], 'id') }}</dt>
+                                <dd class="text-gray-900">{{ $listing->material->name }}</dd>
+                            </div>
+                        @endif
+                        @if ($listing->weight_per_lot_kg !== null)
+                            <div>
+                                <dt class="text-gray-500">{{ __('listing-verification.fields.weight_per_lot', [], 'id') }}</dt>
+                                <dd class="text-gray-900">{{ rtrim(rtrim(number_format((float) $listing->weight_per_lot_kg, 2, ',', '.'), '0'), ',') }} kg</dd>
+                            </div>
+                        @endif
+                        @if ($listing->storefront)
+                            <div>
+                                <dt class="text-gray-500">{{ __('listing-verification.fields.storefront', [], 'id') }}</dt>
+                                <dd class="text-gray-900">{{ $listing->storefront->name }}</dd>
+                            </div>
+                        @endif
                         <div>
                             <dt class="text-gray-500">{{ __('listing-verification.fields.condition', [], 'id') }}</dt>
                             <dd class="text-gray-900">{{ $listing->item_condition ?: '-' }}</dd>
                         </div>
                         <div>
                             <dt class="text-gray-500">{{ __('listing-verification.fields.price', [], 'id') }}</dt>
-                            <dd class="text-gray-900">{{ IndonesianFormat::rupiah((int) $listing->price) }}</dd>
+                            <dd class="text-gray-900">{{ IndonesianFormat::rupiah((int) $listing->price) }} / {{ $isLot ? 'lot' : 'item' }}</dd>
                         </div>
                         <div>
                             <dt class="text-gray-500">{{ __('listing-verification.fields.stock', [], 'id') }}</dt>
-                            <dd class="text-gray-900">{{ (int) $listing->stock }}</dd>
+                            <dd class="text-gray-900">{{ (int) $listing->stock }} {{ $isLot ? 'lot' : 'item' }}</dd>
                         </div>
                         <div>
                             <dt class="text-gray-500">{{ __('listing-verification.fields.seller', [], 'id') }}</dt>

@@ -3,16 +3,25 @@
 namespace App\Services;
 
 use App\Enums\ListingVerificationAction;
+use App\Models\AuditLog;
 use App\Models\Hub;
 use App\Models\HubManager;
 use App\Models\Listing;
 use App\Models\ListingReview;
 use App\Models\User;
+use App\Notifications\ListingApprovedNotification;
+use App\Notifications\ListingRejectedNotification;
+use App\Support\NotificationSender;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Verifikasi listing oleh pengelola Hub (FR-011). Admin dapat menjadi peninjau cadangan
+ * dengan aturan yang sama (kecuali listing miliknya sendiri).
+ */
 class ListingVerificationService
 {
     public const PER_PAGE = 15;
@@ -23,15 +32,7 @@ class ListingVerificationService
 
     public function pendingForManager(User $manager): LengthAwarePaginator
     {
-        $hubIds = $this->managedActiveHubIds($manager);
-
-        if ($hubIds === []) {
-            throw new AuthorizationException;
-        }
-
-        return Listing::query()
-            ->whereIn('hub_id', $hubIds)
-            ->where('user_id', '!=', $manager->id)
+        return $this->reviewableQuery($manager)
             ->where('review_status', Listing::REVIEW_PENDING)
             ->with([
                 'category:id,name',
@@ -46,23 +47,17 @@ class ListingVerificationService
 
     public function detailForManager(User $manager, Listing $listing): Listing
     {
-        $hubIds = $this->managedActiveHubIds($manager);
-
-        if ($hubIds === []) {
-            throw new AuthorizationException;
-        }
-
-        return Listing::query()
+        return $this->reviewableQuery($manager)
             ->whereKey($listing->id)
-            ->whereIn('hub_id', $hubIds)
-            ->where('user_id', '!=', $manager->id)
             ->where('review_status', Listing::REVIEW_PENDING)
             ->with([
                 'category:id,name',
                 'hub:id,name,status',
                 'images',
+                'material:id,name',
                 'region:id,name',
                 'seller:id,name,status',
+                'storefront:id,name,slug',
                 'reviews.manager:id,name',
             ])
             ->firstOrFail();
@@ -83,18 +78,11 @@ class ListingVerificationService
                 ->lockForUpdate()
                 ->find($lockedListing->hub_id);
 
-            $assignment = HubManager::query()
-                ->where('hub_id', $lockedListing->hub_id)
-                ->where('user_id', $manager->id)
-                ->where('assignment_status', 'ACTIVE')
-                ->lockForUpdate()
-                ->first();
-
-            if (! $assignment || $lockedHub?->status !== 'ACTIVE') {
+            if ($lockedHub?->status !== 'ACTIVE' || ! $this->canReviewHub($manager, $lockedListing->hub_id)) {
                 throw new AuthorizationException;
             }
 
-            // Pengelola tidak boleh memverifikasi listing miliknya sendiri.
+            // Peninjau tidak boleh memverifikasi listing miliknya sendiri.
             if ($lockedListing->user_id === $manager->id) {
                 throw new AuthorizationException;
             }
@@ -112,16 +100,93 @@ class ListingVerificationService
             }
 
             $previousStatus = $lockedListing->review_status;
-            $lockedListing->update(['review_status' => $action->value]);
+            $reason = $action === ListingVerificationAction::Reject ? trim((string) $reason) : null;
 
-            return ListingReview::create([
+            // Listing yang disetujui langsung tayang (FR-010/FR-012). moderation_status tidak
+            // disentuh: listing yang disembunyikan admin tetap tersembunyi.
+            $lockedListing->update(match ($action) {
+                ListingVerificationAction::Approve => [
+                    'review_status' => $action->value,
+                    'publish_status' => Listing::PUBLISH_ACTIVE,
+                ],
+                ListingVerificationAction::Reject => ['review_status' => $action->value],
+            });
+
+            $review = ListingReview::create([
                 'listing_id' => $lockedListing->id,
                 'action' => $action,
-                'reason' => $action === ListingVerificationAction::Reject ? trim((string) $reason) : null,
+                'reason' => $reason,
                 'manager_id' => $manager->id,
                 'previous_status' => $previousStatus,
             ]);
+
+            if ($manager->isAdmin()) {
+                $request = request();
+
+                AuditLog::create([
+                    'user_id' => $manager->id,
+                    'action' => $action === ListingVerificationAction::Approve
+                        ? 'LISTING_VERIFICATION_APPROVED'
+                        : 'LISTING_VERIFICATION_REJECTED',
+                    'entity_type' => Listing::class,
+                    'entity_id' => $lockedListing->id,
+                    'result' => 'SUCCESS',
+                    'reason' => $reason ?? 'Disetujui oleh admin sebagai peninjau cadangan.',
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                    'created_at' => now(),
+                ]);
+            }
+
+            // Notifikasi ke penjual (FR-023); kegagalan kirim tidak membatalkan keputusan.
+            NotificationSender::send(
+                $lockedListing->seller,
+                $action === ListingVerificationAction::Approve
+                    ? new ListingApprovedNotification($lockedListing, $review->id)
+                    : new ListingRejectedNotification($lockedListing, $reason, $review->id),
+            );
+
+            return $review;
         });
+    }
+
+    /**
+     * Listing yang boleh ditinjau user ini: hub yang dikelolanya (Pengelola Hub) atau semua
+     * hub aktif (Admin sebagai peninjau cadangan), tidak termasuk listing miliknya sendiri.
+     *
+     * @return Builder<Listing>
+     */
+    private function reviewableQuery(User $user): Builder
+    {
+        $query = Listing::query()
+            ->where('user_id', '!=', $user->id)
+            ->whereHas('hub', fn ($hub) => $hub->active());
+
+        if ($user->isAdmin()) {
+            return $query;
+        }
+
+        $hubIds = $this->managedActiveHubIds($user);
+
+        if ($hubIds === []) {
+            throw new AuthorizationException;
+        }
+
+        return $query->whereIn('hub_id', $hubIds);
+    }
+
+    private function canReviewHub(User $user, ?int $hubId): bool
+    {
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        return HubManager::query()
+            ->where('hub_id', $hubId)
+            ->where('user_id', $user->id)
+            ->where('assignment_status', 'ACTIVE')
+            ->lockForUpdate()
+            ->exists();
     }
 
     /**

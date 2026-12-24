@@ -17,7 +17,11 @@ return [
         'action' => 'Aksi',
     ],
     'fields' => [
+        'type' => 'Tipe listing',
         'category' => 'Kategori',
+        'material' => 'Jenis material',
+        'weight_per_lot' => 'Berat per lot',
+        'storefront' => 'Etalase UMKM',
         'condition' => 'Kondisi',
         'price' => 'Harga',
         'stock' => 'Stok',
@@ -30,7 +34,7 @@ return [
     ],
     'form' => [
         'title' => 'Keputusan verifikasi',
-        'description' => 'Persetujuan hanya mengubah status verifikasi Hub. Moderasi admin dan status publikasi tidak berubah.',
+        'description' => 'Persetujuan akan menayangkan listing bila lolos moderasi admin. Penolakan wajib disertai alasan.',
         'reason' => 'Alasan penolakan',
         'reason_hint' => 'Wajib untuk penolakan, :min–:max karakter.',
         'approve' => 'Setujui Listing',
