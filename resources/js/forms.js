@@ -32,6 +32,10 @@ function initPasswordToggles() {
 }
 
 function setSubmitting(form, submitting) {
+    if (!submitting) {
+        form.querySelectorAll('input[data-submitter-mirror]').forEach((el) => el.remove());
+    }
+
     form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach((button) => {
         button.disabled = submitting;
     });
@@ -52,6 +56,18 @@ function initSubmitOnce() {
             event.preventDefault();
 
             return;
+        }
+
+        // Tombol submit yang dinonaktifkan di event submit tidak ikut terkirim ke server;
+        // simpan name/value tombol pemicu ke input tersembunyi sebelum menonaktifkan tombol.
+        const submitter = event.submitter;
+        if (submitter && submitter.name) {
+            const mirror = document.createElement('input');
+            mirror.type = 'hidden';
+            mirror.name = submitter.name;
+            mirror.value = submitter.value;
+            mirror.dataset.submitterMirror = 'true';
+            form.appendChild(mirror);
         }
 
         setSubmitting(form, true);

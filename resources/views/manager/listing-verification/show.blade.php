@@ -134,6 +134,10 @@
                         maxlength="{{ ListingVerificationService::REASON_MAX }}"
                     />
 
+                    @error('action')
+                        <p class="text-sm text-red-700" role="alert">{{ $message }}</p>
+                    @enderror
+
                     <div class="flex flex-col gap-2">
                         <button
                             type="submit"
