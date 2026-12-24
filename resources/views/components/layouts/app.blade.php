@@ -20,7 +20,7 @@
             $links[] = ['label' => 'Keranjang', 'route' => 'cart.index', 'active' => 'cart.*', 'dusk' => 'nav-cart'];
             $links[] = ['label' => __('hub-membership.nav', [], 'id'), 'route' => 'hub-memberships.index', 'active' => 'hub-memberships.*', 'dusk' => 'nav-hub-memberships'];
 
-            if ($user->hubAssignments()->active()->exists()) {
+            if ($user->hubAssignments()->active()->whereHas('hub', fn ($query) => $query->active())->exists()) {
                 $links[] = ['label' => __('hub-membership.manager_nav', [], 'id'), 'route' => 'manager.hub-memberships.index', 'active' => 'manager.hub-memberships.*', 'dusk' => 'nav-manager-hub-memberships'];
             }
         }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreHubRequest;
@@ -77,6 +78,7 @@ class HubController extends Controller
         ]);
 
         $eligibleUsers = User::query()
+            ->where('role', UserRole::Warga->value)
             ->where('status', UserStatus::Active->value)
             ->whereDoesntHave('hubAssignments', function ($query) use ($hub) {
                 $query
@@ -95,8 +97,14 @@ class HubController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(Hub $hub): View
+    public function edit(Hub $hub): View|RedirectResponse
     {
+        if ($hub->status !== 'ACTIVE') {
+            return redirect()
+                ->route('admin.hubs.show', $hub)
+                ->with('error', 'Hub yang sudah diarsipkan tidak dapat diubah.');
+        }
+
         $regions = Region::orderBy('name')->get();
 
         return view('admin.hubs.edit', compact('hub', 'regions'));
