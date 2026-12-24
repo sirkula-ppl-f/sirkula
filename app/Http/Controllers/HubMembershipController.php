@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Hub;
+use App\Models\Region;
 use App\Services\HubMembershipService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,22 +18,45 @@ class HubMembershipController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
+        $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
+        $regionId = ctype_digit((string) $request->query('region_id')) ? (int) $request->query('region_id') : null;
 
-        $hubs = Hub::query()
+        $hubsQuery = Hub::query()
             ->active()
-            ->when(
-                $user->region_id !== null,
-                fn ($query) => $query->where('region_id', $user->region_id),
-                fn ($query) => $query->whereRaw('1 = 0'),
-            )
             ->with([
                 'region:id,name',
                 'memberships' => fn ($query) => $query->where('user_id', $user->id),
-            ])
-            ->orderBy('name')
-            ->paginate(12);
+            ]);
 
-        return view('hub-memberships.index', compact('hubs', 'user'));
+        if ($search !== '') {
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search);
+            $hubsQuery->whereRaw("name LIKE ? ESCAPE '!'", ["%{$escaped}%"]);
+        }
+
+        if ($regionId !== null) {
+            $childIds = Region::query()->where('parent_id', $regionId)->pluck('id')->all();
+            $hubsQuery->whereIn('region_id', [$regionId, ...$childIds]);
+        }
+
+        if ($user->region_id !== null) {
+            // Utamakan Hub di wilayah profil pengguna pada urutan teratas tanpa memblokir Hub wilayah lain.
+            $hubsQuery->orderByRaw('CASE WHEN region_id = ? THEN 0 ELSE 1 END', [(int) $user->region_id]);
+        }
+
+        $hubs = $hubsQuery
+            ->orderBy('name')
+            ->paginate(12)
+            ->withQueryString();
+
+        $myMemberships = $user->hubMemberships()
+            ->with(['hub:id,name,type,region_id,status', 'hub.region:id,name'])
+            ->latest('requested_at')
+            ->latest('id')
+            ->get();
+
+        $regions = Region::query()->orderBy('name')->get(['id', 'name']);
+
+        return view('hub-memberships.index', compact('hubs', 'myMemberships', 'regions', 'search', 'regionId', 'user'));
     }
 
     public function store(Request $request, Hub $hub): RedirectResponse
@@ -41,6 +65,6 @@ class HubMembershipController extends Controller
 
         return redirect()
             ->route('hub-memberships.index')
-            ->with('success', __('hub-membership.flash.requested', [], 'id'));
+            ->with('status', __('hub-membership.flash.requested', [], 'id'));
     }
 }
