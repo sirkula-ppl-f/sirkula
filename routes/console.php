@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 // PBI-15 (FR-019): cek pesanan kedaluwarsa setiap menit.
 Schedule::command('orders:expire')->everyMinute()->withoutOverlapping();
+
+// PBI-15 (FR-019): rekonsiliasi pembayaran yang tertahan, setiap 5 menit.
+Schedule::command('payments:reconcile')->everyFiveMinutes()->withoutOverlapping();
