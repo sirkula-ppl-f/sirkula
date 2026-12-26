@@ -54,6 +54,8 @@ return [
     ],
     'validation' => [
         'not_pending' => 'Listing ini sudah diproses. Muat ulang antrean untuk melihat status terbaru.',
+        'archived' => 'Listing ini telah diarsipkan penjual dan tidak dapat diverifikasi.',
+        'stale_revision' => 'Listing ini telah diperbarui sejak halaman dibuka. Tinjau ulang versi terbaru sebelum mengambil keputusan.',
         'reason_required' => 'Alasan wajib diisi saat menolak listing.',
     ],
     'immutable' => [

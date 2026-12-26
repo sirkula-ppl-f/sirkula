@@ -33,6 +33,8 @@ class Listing extends Model
 
     public const PUBLISH_ACTIVE = 'ACTIVE';
 
+    public const PUBLISH_ARCHIVED = 'ARCHIVED';
+
     protected $guarded = [];
 
     /**

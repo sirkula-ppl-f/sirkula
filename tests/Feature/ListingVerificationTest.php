@@ -14,6 +14,7 @@ use App\Models\Material;
 use App\Models\Region;
 use App\Models\Storefront;
 use App\Models\User;
+use App\Services\ListingVerificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -97,9 +98,10 @@ class ListingVerificationTest extends TestCase
     public function test_pengelola_dapat_menyetujui_dan_listing_langsung_tayang(): void
     {
         $this->actingAs($this->manager)
-            ->patch(route('manager.listing-verification.update', $this->listing), [
-                'action' => ListingVerificationAction::Approve->value,
-            ])
+            ->patch(route('manager.listing-verification.update', $this->listing), $this->reviewPayload(
+                $this->listing,
+                ListingVerificationAction::Approve,
+            ))
             ->assertRedirect(route('manager.listing-verification.index'))
             ->assertSessionHas('status')
             ->assertSessionHasNoErrors();
@@ -122,9 +124,10 @@ class ListingVerificationTest extends TestCase
         $this->listing->update(['moderation_status' => ListingModerationStatus::Hidden]);
 
         $this->actingAs($this->manager)
-            ->patch(route('manager.listing-verification.update', $this->listing), [
-                'action' => ListingVerificationAction::Approve->value,
-            ])
+            ->patch(route('manager.listing-verification.update', $this->listing), $this->reviewPayload(
+                $this->listing,
+                ListingVerificationAction::Approve,
+            ))
             ->assertRedirect(route('manager.listing-verification.index'))
             ->assertSessionHasNoErrors();
 
@@ -146,10 +149,11 @@ class ListingVerificationTest extends TestCase
         $reason = 'Foto tidak sesuai dengan kondisi barang.';
 
         $this->actingAs($this->manager)
-            ->patch(route('manager.listing-verification.update', $this->listing), [
-                'action' => ListingVerificationAction::Reject->value,
-                'reason' => $reason,
-            ])
+            ->patch(route('manager.listing-verification.update', $this->listing), $this->reviewPayload(
+                $this->listing,
+                ListingVerificationAction::Reject,
+                $reason,
+            ))
             ->assertSessionHasNoErrors();
 
         $notification = $seller->notifications()->sole();
@@ -163,9 +167,10 @@ class ListingVerificationTest extends TestCase
 
         $other = $this->createPendingListing($this->hub, 'Listing Disetujui');
         $this->actingAs($this->manager)
-            ->patch(route('manager.listing-verification.update', $other), [
-                'action' => ListingVerificationAction::Approve->value,
-            ]);
+            ->patch(route('manager.listing-verification.update', $other), $this->reviewPayload(
+                $other,
+                ListingVerificationAction::Approve,
+            ));
 
         $this->assertSame('listing_approved', $other->seller->notifications()->sole()->data['type']);
 
@@ -174,10 +179,11 @@ class ListingVerificationTest extends TestCase
         $secondReason = 'Foto masih buram setelah diperbaiki.';
 
         $this->actingAs($this->manager)
-            ->patch(route('manager.listing-verification.update', $this->listing), [
-                'action' => ListingVerificationAction::Reject->value,
-                'reason' => $secondReason,
-            ])
+            ->patch(route('manager.listing-verification.update', $this->listing), $this->reviewPayload(
+                $this->listing,
+                ListingVerificationAction::Reject,
+                $secondReason,
+            ))
             ->assertSessionHasNoErrors();
 
         $this->assertSame(2, $seller->notifications()->count());
@@ -206,10 +212,11 @@ class ListingVerificationTest extends TestCase
             ->assertSee($otherListing->title);
 
         $this->actingAs($admin)
-            ->patch(route('manager.listing-verification.update', $otherListing), [
-                'action' => ListingVerificationAction::Reject->value,
-                'reason' => 'Admin menolak karena data tidak lengkap.',
-            ])
+            ->patch(route('manager.listing-verification.update', $otherListing), $this->reviewPayload(
+                $otherListing,
+                ListingVerificationAction::Reject,
+                'Admin menolak karena data tidak lengkap.',
+            ))
             ->assertSessionHasNoErrors();
 
         $this->assertSame(Listing::REVIEW_REJECTED, $otherListing->fresh()->review_status);
@@ -233,16 +240,18 @@ class ListingVerificationTest extends TestCase
             ->get(route('manager.listing-verification.show', $own))
             ->assertNotFound();
         $this->actingAs($admin)
-            ->patch(route('manager.listing-verification.update', $own), [
-                'action' => ListingVerificationAction::Approve->value,
-            ])
+            ->patch(route('manager.listing-verification.update', $own), $this->reviewPayload(
+                $own,
+                ListingVerificationAction::Approve,
+            ))
             ->assertForbidden();
 
         $this->hub->update(['status' => 'ARCHIVED']);
         $this->actingAs($admin)
-            ->patch(route('manager.listing-verification.update', $this->listing), [
-                'action' => ListingVerificationAction::Approve->value,
-            ])
+            ->patch(route('manager.listing-verification.update', $this->listing), $this->reviewPayload(
+                $this->listing,
+                ListingVerificationAction::Approve,
+            ))
             ->assertForbidden();
 
         $this->assertDatabaseCount('listing_reviews', 0);
@@ -251,32 +260,35 @@ class ListingVerificationTest extends TestCase
     public function test_peninjauan_dibatasi_30_kali_per_menit(): void
     {
         $url = route('manager.listing-verification.update', $this->listing);
+        $payload = $this->reviewPayload($this->listing, ListingVerificationAction::Approve);
 
         for ($i = 0; $i < 30; $i++) {
-            $this->actingAs($this->manager)->patch($url, ['action' => 'APPROVED']);
+            $this->actingAs($this->manager)->patch($url, $payload);
         }
 
         $this->actingAs($this->manager)
-            ->patch($url, ['action' => 'APPROVED'])
+            ->patch($url, $payload)
             ->assertStatus(429);
     }
 
     public function test_penolakan_memerlukan_alasan_dan_tidak_membuat_listing_tampil(): void
     {
         $this->actingAs($this->manager)
-            ->patch(route('manager.listing-verification.update', $this->listing), [
-                'action' => ListingVerificationAction::Reject->value,
-                'reason' => 'pendek',
-            ])
+            ->patch(route('manager.listing-verification.update', $this->listing), $this->reviewPayload(
+                $this->listing,
+                ListingVerificationAction::Reject,
+                'pendek',
+            ))
             ->assertSessionHasErrors('reason');
 
         $reason = 'Kondisi barang tidak sesuai dengan deskripsi listing.';
 
         $this->actingAs($this->manager)
-            ->patch(route('manager.listing-verification.update', $this->listing), [
-                'action' => ListingVerificationAction::Reject->value,
-                'reason' => '  '.$reason.'  ',
-            ])
+            ->patch(route('manager.listing-verification.update', $this->listing), $this->reviewPayload(
+                $this->listing,
+                ListingVerificationAction::Reject,
+                '  '.$reason.'  ',
+            ))
             ->assertSessionHasNoErrors();
 
         $this->assertSame(Listing::REVIEW_REJECTED, $this->listing->fresh()->review_status);
@@ -288,16 +300,210 @@ class ListingVerificationTest extends TestCase
     public function test_aksi_ganda_ditolak_tanpa_menambah_riwayat(): void
     {
         $url = route('manager.listing-verification.update', $this->listing);
+        $payload = $this->reviewPayload($this->listing, ListingVerificationAction::Approve);
 
         $this->actingAs($this->manager)
-            ->patch($url, ['action' => ListingVerificationAction::Approve->value])
+            ->patch($url, $payload)
             ->assertSessionHasNoErrors();
 
         $this->actingAs($this->manager)
-            ->patch($url, ['action' => ListingVerificationAction::Approve->value])
+            ->patch($url, $payload)
             ->assertSessionHasErrors('action');
 
         $this->assertDatabaseCount('listing_reviews', 1);
+    }
+
+    public function test_listing_yang_diarsipkan_penjual_dikeluarkan_dari_antrean_dan_ditolak_saat_verifikasi(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $seller = $this->listing->seller;
+        $preArchiveToken = $this->revisionToken($this->listing);
+
+        $this->actingAs($seller)
+            ->patch(route('listings.archive', $this->listing))
+            ->assertRedirect(route('listings.index'));
+
+        $archived = $this->listing->fresh();
+        $this->assertSame(Listing::PUBLISH_ARCHIVED, $archived->publish_status);
+        $this->assertSame(Listing::REVIEW_PENDING, $archived->review_status);
+
+        $this->actingAs($this->manager)
+            ->get(route('manager.listing-verification.index'))
+            ->assertOk()
+            ->assertDontSee($archived->title);
+
+        $this->actingAs($admin)
+            ->get(route('manager.listing-verification.index'))
+            ->assertOk()
+            ->assertDontSee($archived->title);
+
+        $this->actingAs($this->manager)
+            ->get(route('manager.listing-verification.show', $archived))
+            ->assertNotFound();
+
+        $this->actingAs($admin)
+            ->get(route('manager.listing-verification.show', $archived))
+            ->assertNotFound();
+
+        $url = route('manager.listing-verification.update', $archived);
+
+        $this->actingAs($this->manager)
+            ->patch($url, [
+                'action' => ListingVerificationAction::Approve->value,
+                'revision_token' => $preArchiveToken,
+            ])
+            ->assertSessionHasErrors([
+                'action' => __('listing-verification.validation.archived', [], 'id'),
+            ]);
+
+        $this->actingAs($this->manager)
+            ->patch($url, $this->reviewPayload($archived, ListingVerificationAction::Approve))
+            ->assertSessionHasErrors([
+                'action' => __('listing-verification.validation.archived', [], 'id'),
+            ]);
+
+        $this->actingAs($this->manager)
+            ->patch($url, $this->reviewPayload(
+                $archived,
+                ListingVerificationAction::Reject,
+                'Mencoba menolak listing yang sudah diarsipkan.',
+            ))
+            ->assertSessionHasErrors([
+                'action' => __('listing-verification.validation.archived', [], 'id'),
+            ]);
+
+        $listing = $this->listing->fresh();
+        $this->assertSame(Listing::PUBLISH_ARCHIVED, $listing->publish_status);
+        $this->assertSame(Listing::REVIEW_PENDING, $listing->review_status);
+        $this->assertFalse($listing->isPurchasable());
+        $this->get(route('catalog.show', $listing))->assertNotFound();
+        $this->assertDatabaseCount('listing_reviews', 0);
+        $this->assertSame(0, $seller->notifications()->count());
+    }
+
+    public function test_keputusan_atas_revisi_usang_ditolak_setelah_listing_ditolak_dan_diperbaiki(): void
+    {
+        $this->listing->update(['publish_status' => 'INACTIVE']);
+        $seller = $this->listing->seller;
+
+        $v1Response = $this->actingAs($this->manager)
+            ->get(route('manager.listing-verification.show', $this->listing))
+            ->assertOk();
+        $v1Token = $this->extractRevisionToken($v1Response->getContent());
+
+        // Pengelola menolak versi 1.
+        $this->actingAs($this->manager)
+            ->patch(route('manager.listing-verification.update', $this->listing), [
+                'action' => ListingVerificationAction::Reject->value,
+                'revision_token' => $v1Token,
+                'reason' => 'Foto belum jelas pada versi pertama.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(Listing::REVIEW_REJECTED, $this->listing->fresh()->review_status);
+
+        // Penjual memperbaiki listing menjadi versi 2 dan mengajukan ulang.
+        $this->travel(5)->seconds();
+        $this->listing->refresh()->update([
+            'title' => 'Sepeda Warga Revisi 2',
+            'description' => 'Deskripsi diperbarui setelah penolakan.',
+            'review_status' => Listing::REVIEW_PENDING,
+        ]);
+
+        // Tab lama (versi 1) menekan Setujui atau Tolak -> harus ditolak.
+        $url = route('manager.listing-verification.update', $this->listing);
+
+        $this->actingAs($this->manager)
+            ->patch($url, [
+                'action' => ListingVerificationAction::Approve->value,
+                'revision_token' => $v1Token,
+            ])
+            ->assertSessionHasErrors([
+                'action' => __('listing-verification.validation.stale_revision', [], 'id'),
+            ]);
+
+        $this->actingAs($this->manager)
+            ->patch($url, [
+                'action' => ListingVerificationAction::Reject->value,
+                'revision_token' => $v1Token,
+                'reason' => 'Menolak dari tab lama yang usang.',
+            ])
+            ->assertSessionHasErrors([
+                'action' => __('listing-verification.validation.stale_revision', [], 'id'),
+            ]);
+
+        $listingAfterStale = $this->listing->fresh();
+        $this->assertSame(Listing::REVIEW_PENDING, $listingAfterStale->review_status);
+        $this->assertSame('INACTIVE', $listingAfterStale->publish_status);
+        $this->assertFalse($listingAfterStale->isPurchasable());
+        $this->assertDatabaseCount('listing_reviews', 1);
+        $this->assertSame(1, $seller->notifications()->count());
+        $this->assertSame('listing_rejected', $seller->notifications()->sole()->data['type']);
+
+        // Setelah memuat ulang halaman detail versi 2, pengelola dapat menyetujui versi 2.
+        $v2Response = $this->actingAs($this->manager)
+            ->get(route('manager.listing-verification.show', $this->listing))
+            ->assertOk()
+            ->assertSee('Sepeda Warga Revisi 2');
+        $v2Token = $this->extractRevisionToken($v2Response->getContent());
+        $this->assertNotSame($v1Token, $v2Token);
+
+        $this->actingAs($this->manager)
+            ->patch($url, [
+                'action' => ListingVerificationAction::Approve->value,
+                'revision_token' => $v2Token,
+            ])
+            ->assertRedirect(route('manager.listing-verification.index'))
+            ->assertSessionHasNoErrors();
+
+        $approved = $this->listing->fresh();
+        $this->assertSame(Listing::REVIEW_APPROVED, $approved->review_status);
+        $this->assertSame(Listing::PUBLISH_ACTIVE, $approved->publish_status);
+        $this->assertDatabaseCount('listing_reviews', 2);
+    }
+
+    public function test_keputusan_atas_revisi_usang_juga_ditolak_pada_detik_yang_sama(): void
+    {
+        $this->freezeTime();
+        $this->listing->update(['publish_status' => 'INACTIVE']);
+
+        $v1Token = $this->revisionToken($this->listing);
+
+        $this->actingAs($this->manager)
+            ->patch(route('manager.listing-verification.update', $this->listing), [
+                'action' => ListingVerificationAction::Reject->value,
+                'revision_token' => $v1Token,
+                'reason' => 'Perlu perbaikan deskripsi barang.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        // Pengajuan ulang di detik yang sama (updated_at sama persis).
+        $this->listing->refresh()->update(['review_status' => Listing::REVIEW_PENDING]);
+
+        $this->actingAs($this->manager)
+            ->patch(route('manager.listing-verification.update', $this->listing), [
+                'action' => ListingVerificationAction::Approve->value,
+                'revision_token' => $v1Token,
+            ])
+            ->assertSessionHasErrors([
+                'action' => __('listing-verification.validation.stale_revision', [], 'id'),
+            ]);
+
+        $this->assertSame(Listing::REVIEW_PENDING, $this->listing->fresh()->review_status);
+        $this->assertSame('INACTIVE', $this->listing->fresh()->publish_status);
+        $this->assertDatabaseCount('listing_reviews', 1);
+    }
+
+    public function test_verifikasi_tanpa_penanda_revisi_ditolak(): void
+    {
+        $this->actingAs($this->manager)
+            ->patch(route('manager.listing-verification.update', $this->listing), [
+                'action' => ListingVerificationAction::Approve->value,
+            ])
+            ->assertSessionHasErrors('revision_token');
+
+        $this->assertSame(Listing::REVIEW_PENDING, $this->listing->fresh()->review_status);
+        $this->assertDatabaseCount('listing_reviews', 0);
     }
 
     public function test_pengelola_tidak_dapat_memverifikasi_listing_miliknya_sendiri(): void
@@ -318,14 +524,15 @@ class ListingVerificationTest extends TestCase
         $url = route('manager.listing-verification.update', $ownListing);
 
         $this->actingAs($this->manager)
-            ->patch($url, ['action' => ListingVerificationAction::Approve->value])
+            ->patch($url, $this->reviewPayload($ownListing, ListingVerificationAction::Approve))
             ->assertForbidden();
 
         $this->actingAs($this->manager)
-            ->patch($url, [
-                'action' => ListingVerificationAction::Reject->value,
-                'reason' => 'Mencoba menolak listing sendiri.',
-            ])
+            ->patch($url, $this->reviewPayload(
+                $ownListing,
+                ListingVerificationAction::Reject,
+                'Mencoba menolak listing sendiri.',
+            ))
             ->assertForbidden();
 
         $this->assertSame(Listing::REVIEW_PENDING, $ownListing->fresh()->review_status);
@@ -342,9 +549,10 @@ class ListingVerificationTest extends TestCase
             ->assertNotFound();
 
         $this->actingAs($this->manager)
-            ->patch(route('manager.listing-verification.update', $otherListing), [
-                'action' => ListingVerificationAction::Approve->value,
-            ])
+            ->patch(route('manager.listing-verification.update', $otherListing), $this->reviewPayload(
+                $otherListing,
+                ListingVerificationAction::Approve,
+            ))
             ->assertForbidden();
 
         $this->assertSame(Listing::REVIEW_PENDING, $otherListing->fresh()->review_status);
@@ -372,9 +580,10 @@ class ListingVerificationTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($this->manager)
-            ->patch(route('manager.listing-verification.update', $this->listing), [
-                'action' => ListingVerificationAction::Approve->value,
-            ])
+            ->patch(route('manager.listing-verification.update', $this->listing), $this->reviewPayload(
+                $this->listing,
+                ListingVerificationAction::Approve,
+            ))
             ->assertForbidden();
     }
 
@@ -387,18 +596,20 @@ class ListingVerificationTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($this->manager)
-            ->patch(route('manager.listing-verification.update', $this->listing), [
-                'action' => ListingVerificationAction::Approve->value,
-            ])
+            ->patch(route('manager.listing-verification.update', $this->listing), $this->reviewPayload(
+                $this->listing,
+                ListingVerificationAction::Approve,
+            ))
             ->assertForbidden();
     }
 
     public function test_riwayat_verifikasi_tidak_dapat_diubah_atau_dihapus(): void
     {
         $this->actingAs($this->manager)
-            ->patch(route('manager.listing-verification.update', $this->listing), [
-                'action' => ListingVerificationAction::Approve->value,
-            ]);
+            ->patch(route('manager.listing-verification.update', $this->listing), $this->reviewPayload(
+                $this->listing,
+                ListingVerificationAction::Approve,
+            ));
 
         $review = ListingReview::sole();
 
@@ -409,12 +620,46 @@ class ListingVerificationTest extends TestCase
     public function test_riwayat_verifikasi_tidak_dapat_dihapus(): void
     {
         $this->actingAs($this->manager)
-            ->patch(route('manager.listing-verification.update', $this->listing), [
-                'action' => ListingVerificationAction::Approve->value,
-            ]);
+            ->patch(route('manager.listing-verification.update', $this->listing), $this->reviewPayload(
+                $this->listing,
+                ListingVerificationAction::Approve,
+            ));
 
         $this->expectException(ListingReviewImmutableException::class);
         ListingReview::sole()->delete();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function reviewPayload(
+        Listing $listing,
+        ListingVerificationAction $action,
+        ?string $reason = null,
+    ): array {
+        $payload = [
+            'action' => $action->value,
+            'revision_token' => $this->revisionToken($listing),
+        ];
+
+        if ($reason !== null) {
+            $payload['reason'] = $reason;
+        }
+
+        return $payload;
+    }
+
+    private function revisionToken(Listing $listing): string
+    {
+        return app(ListingVerificationService::class)->revisionToken($listing->fresh());
+    }
+
+    private function extractRevisionToken(string $html): string
+    {
+        $matched = preg_match('/name="revision_token" value="([^"]+)"/', $html, $matches);
+        $this->assertSame(1, $matched, 'Input hidden revision_token tidak ditemukan di halaman detail.');
+
+        return $matches[1];
     }
 
     private function createHub(string $name): Hub

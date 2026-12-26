@@ -27,8 +27,9 @@ class ListingVerificationController extends Controller
     public function show(Request $request, Listing $listing): View
     {
         $listing = $this->verification->detailForManager($request->user(), $listing);
+        $revisionToken = $this->verification->revisionToken($listing);
 
-        return view('manager.listing-verification.show', compact('listing'));
+        return view('manager.listing-verification.show', compact('listing', 'revisionToken'));
     }
 
     public function update(
@@ -41,6 +42,7 @@ class ListingVerificationController extends Controller
             $listing,
             $request->user(),
             $action,
+            $request->validated('revision_token'),
             $request->validated('reason'),
         );
 

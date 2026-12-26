@@ -125,6 +125,7 @@
                 >
                     @csrf
                     @method('PATCH')
+                    <input type="hidden" name="revision_token" value="{{ $revisionToken }}">
 
                     <x-form.textarea
                         name="reason"
@@ -135,6 +136,9 @@
                     />
 
                     @error('action')
+                        <p class="text-sm text-red-700" role="alert">{{ $message }}</p>
+                    @enderror
+                    @error('revision_token')
                         <p class="text-sm text-red-700" role="alert">{{ $message }}</p>
                     @enderror
 

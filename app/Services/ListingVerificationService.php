@@ -67,9 +67,10 @@ class ListingVerificationService
         Listing $listing,
         User $manager,
         ListingVerificationAction $action,
+        string $expectedRevision,
         ?string $reason = null,
     ): ListingReview {
-        return DB::transaction(function () use ($listing, $manager, $action, $reason) {
+        return DB::transaction(function () use ($listing, $manager, $action, $expectedRevision, $reason) {
             $lockedListing = Listing::query()
                 ->lockForUpdate()
                 ->findOrFail($listing->id);
@@ -87,9 +88,21 @@ class ListingVerificationService
                 throw new AuthorizationException;
             }
 
+            if ($lockedListing->publish_status === Listing::PUBLISH_ARCHIVED) {
+                throw ValidationException::withMessages([
+                    'action' => __('listing-verification.validation.archived', [], 'id'),
+                ]);
+            }
+
             if ($lockedListing->review_status !== Listing::REVIEW_PENDING) {
                 throw ValidationException::withMessages([
                     'action' => __('listing-verification.validation.not_pending', [], 'id'),
+                ]);
+            }
+
+            if (! hash_equals($this->revisionToken($lockedListing), $expectedRevision)) {
+                throw ValidationException::withMessages([
+                    'action' => __('listing-verification.validation.stale_revision', [], 'id'),
                 ]);
             }
 
@@ -151,8 +164,46 @@ class ListingVerificationService
     }
 
     /**
+     * Penanda versi revisi listing untuk mencegah keputusan atas tampilan usang (FR-011).
+     * Menggabungkan updated_at, riwayat verifikasi terakhir, konten utama, dan daftar foto
+     * agar perubahan pada detik yang sama tetap terdeteksi.
+     */
+    public function revisionToken(Listing $listing): string
+    {
+        $latestReviewId = $listing->relationLoaded('reviews')
+            ? (int) ($listing->reviews->max('id') ?? 0)
+            : (int) ($listing->reviews()->max('id') ?? 0);
+
+        $imageIds = $listing->relationLoaded('images')
+            ? $listing->images->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all()
+            : $listing->images()->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return hash('sha256', json_encode([
+            'updated_at' => $listing->updated_at?->utc()->format('Y-m-d H:i:s') ?? '',
+            'latest_review_id' => $latestReviewId,
+            'title' => (string) $listing->title,
+            'description' => (string) $listing->description,
+            'listing_type' => (string) $listing->listing_type,
+            'category_id' => $listing->category_id !== null ? (int) $listing->category_id : null,
+            'material_id' => $listing->material_id !== null ? (int) $listing->material_id : null,
+            'weight_per_lot_kg' => $listing->weight_per_lot_kg !== null
+                ? number_format((float) $listing->weight_per_lot_kg, 2, '.', '')
+                : null,
+            'storefront_id' => $listing->storefront_id !== null ? (int) $listing->storefront_id : null,
+            'item_condition' => (string) $listing->item_condition,
+            'price' => (int) $listing->price,
+            'stock' => (int) $listing->stock,
+            'sale_unit' => (string) $listing->sale_unit,
+            'hub_id' => $listing->hub_id !== null ? (int) $listing->hub_id : null,
+            'region_id' => $listing->region_id !== null ? (int) $listing->region_id : null,
+            'image_ids' => $imageIds,
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    /**
      * Listing yang boleh ditinjau user ini: hub yang dikelolanya (Pengelola Hub) atau semua
-     * hub aktif (Admin sebagai peninjau cadangan), tidak termasuk listing miliknya sendiri.
+     * hub aktif (Admin sebagai peninjau cadangan), tidak termasuk listing miliknya sendiri
+     * maupun listing yang sudah diarsipkan penjual.
      *
      * @return Builder<Listing>
      */
@@ -160,6 +211,7 @@ class ListingVerificationService
     {
         $query = Listing::query()
             ->where('user_id', '!=', $user->id)
+            ->where('publish_status', '!=', Listing::PUBLISH_ARCHIVED)
             ->whereHas('hub', fn ($hub) => $hub->active());
 
         if ($user->isAdmin()) {

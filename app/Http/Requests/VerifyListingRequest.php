@@ -25,6 +25,7 @@ class VerifyListingRequest extends FormRequest
     {
         return [
             'action' => ['required', Rule::enum(ListingVerificationAction::class)],
+            'revision_token' => ['required', 'string'],
             'reason' => [
                 Rule::requiredIf($this->input('action') === ListingVerificationAction::Reject->value),
                 'nullable',
