@@ -8,6 +8,13 @@ use Illuminate\Validation\Rule;
 
 class ReviewHubMembershipRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('reason'))) {
+            $this->merge(['reason' => trim($this->input('reason'))]);
+        }
+    }
+
     public function authorize(): bool
     {
         return true;

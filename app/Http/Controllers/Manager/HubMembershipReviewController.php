@@ -39,7 +39,19 @@ class HubMembershipReviewController extends Controller
             ->oldest('requested_at')
             ->paginate(15);
 
-        return view('manager.hub-memberships.index', compact('memberships'));
+        $reviewedMemberships = HubMembership::query()
+            ->whereIn('hub_id', $managedHubIds)
+            ->whereIn('status', [
+                HubMembershipStatus::Approved->value,
+                HubMembershipStatus::Rejected->value,
+            ])
+            ->with(['hub:id,name', 'user:id,name', 'reviewer:id,name'])
+            ->latest('reviewed_at')
+            ->latest('id')
+            ->limit(15)
+            ->get();
+
+        return view('manager.hub-memberships.index', compact('memberships', 'reviewedMemberships'));
     }
 
     public function update(
@@ -57,7 +69,7 @@ class HubMembershipReviewController extends Controller
 
         return redirect()
             ->route('manager.hub-memberships.index')
-            ->with('success', __('hub-membership.flash.reviewed', [
+            ->with('status', __('hub-membership.flash.reviewed', [
                 'status' => $decision->label(),
             ], 'id'));
     }

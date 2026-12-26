@@ -405,4 +405,26 @@ class ManageListingTest extends TestCase
             ->assertSee('Kriya Lembang')
             ->assertSee('value="'.$etalase->id.'" selected', false);
     }
+
+    public function test_draf_tidak_dapat_diajukan_tanpa_keanggotaan_hub_yang_disetujui(): void
+    {
+        $hubLain = Hub::create([
+            'name' => 'Hub Tanpa Anggota',
+            'type' => 'RW',
+            'region_id' => $this->region->id,
+            'public_address' => 'Jl. Lain No. 2',
+            'description' => 'Hub lain',
+            'status' => 'ACTIVE',
+        ]);
+
+        $listing = $this->buatListing();
+        $listing->update(['hub_id' => $hubLain->id]);
+
+        $this->actingAs($this->pemilik)
+            ->patch(route('listings.submit', $listing))
+            ->assertRedirect(route('listings.edit', $listing))
+            ->assertSessionHasErrors('hub_id');
+
+        $this->assertSame('DRAFT', $listing->fresh()->review_status);
+    }
 }

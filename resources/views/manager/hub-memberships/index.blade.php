@@ -4,6 +4,16 @@
             {{ __('hub-membership.manager.description', [], 'id') }}
         </p>
 
+        @if ($errors->any())
+            <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
+                <ul class="list-inside list-disc space-y-1">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         @if ($memberships->isEmpty())
             <div class="rounded-xl border border-gray-200 bg-white p-8 text-center text-gray-600">
                 {{ __('hub-membership.manager.empty', [], 'id') }}
@@ -60,5 +70,42 @@
 
             {{ $memberships->links() }}
         @endif
+
+        <section class="space-y-3" aria-labelledby="membership-history-heading">
+            <h2 id="membership-history-heading" class="text-base font-semibold text-gray-900">
+                {{ __('hub-membership.manager.history_title', [], 'id') }}
+            </h2>
+
+            @if ($reviewedMemberships->isEmpty())
+                <div class="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-600">
+                    {{ __('hub-membership.manager.history_empty', [], 'id') }}
+                </div>
+            @else
+                <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
+                            <tr>
+                                <th scope="col" class="px-4 py-3">{{ __('hub-membership.manager.resident', [], 'id') }}</th>
+                                <th scope="col" class="px-4 py-3">{{ __('hub-membership.manager.hub', [], 'id') }}</th>
+                                <th scope="col" class="px-4 py-3">{{ __('hub-membership.manager.decision', [], 'id') }}</th>
+                                <th scope="col" class="px-4 py-3">{{ __('hub-membership.manager.note', [], 'id') }}</th>
+                                <th scope="col" class="px-4 py-3">{{ __('hub-membership.manager.reviewed_at', [], 'id') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200">
+                            @foreach ($reviewedMemberships as $reviewed)
+                                <tr>
+                                    <td class="px-4 py-3 font-medium text-gray-900">{{ $reviewed->user?->name ?? '-' }}</td>
+                                    <td class="px-4 py-3 text-gray-700">{{ $reviewed->hub?->name ?? '-' }}</td>
+                                    <td class="px-4 py-3 font-medium text-gray-900">{{ $reviewed->status->label() }}</td>
+                                    <td class="max-w-md whitespace-pre-line wrap-break-word px-4 py-3 text-gray-700">{{ $reviewed->review_reason ?: '-' }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-gray-600">{{ $reviewed->reviewed_at?->translatedFormat('d M Y H:i') ?? '-' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
     </div>
 </x-layouts.app>

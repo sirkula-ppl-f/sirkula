@@ -9,6 +9,7 @@ use App\Http\Requests\StoreListingRequest;
 use App\Http\Requests\UpdateListingRequest;
 use App\Models\Category;
 use App\Models\Hub;
+use App\Models\HubMembership;
 use App\Models\Listing;
 use App\Models\Material;
 use App\Models\Region;
@@ -90,6 +91,18 @@ class ListingController extends Controller
 
         if (! Hub::active()->whereKey($listing->hub_id)->exists()) {
             return redirect()->route('listings.edit', $listing)->with('status', 'Hub tidak aktif, pilih Hub lain.');
+        }
+
+        $hasApprovedMembership = HubMembership::query()
+            ->where('hub_id', $listing->hub_id)
+            ->where('user_id', Auth::id())
+            ->where('status', HubMembershipStatus::Approved->value)
+            ->exists();
+
+        if (! $hasApprovedMembership) {
+            return redirect()
+                ->route('listings.edit', $listing)
+                ->withErrors(['hub_id' => __('hub-membership.validation.approved_required', [], 'id')]);
         }
 
         $listing->update(['review_status' => 'PENDING_REVIEW']);
