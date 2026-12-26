@@ -39,7 +39,8 @@
                         <p class="font-semibold">{{ $listing->title }}</p>
                         <p class="text-gray-500">Rp{{ number_format($listing->price, 0, ',', '.') }} / {{ strtolower($listing->sale_unit ?? 'item') }}@if ($listing->weight_per_lot_kg) ({{ rtrim(rtrim(number_format((float) $listing->weight_per_lot_kg, 2, ',', '.'), '0'), ',') }} kg)@endif · stok {{ $listing->stock }} · {{ $namaHub[$listing->hub_id] ?? '-' }}</p>
                         @if ($listing->tab === 'ditolak')
-                            <p class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-red-700">Ditolak pengelola hub. Perbaiki lalu ajukan ulang.</p>
+                            @php($alasanTolak = $listing->reviews->first(fn ($r) => $r->action === \App\Enums\ListingVerificationAction::Reject)?->reason)
+                            <p class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-red-700" dusk="alasan-tolak">Ditolak pengelola hub.@if ($alasanTolak) Alasan: {{ $alasanTolak }}@endif Perbaiki lalu ajukan ulang.</p>
                         @endif
                     </td>
                     <td class="px-5 py-4">{{ \App\Enums\ListingType::tryFrom((string) $listing->listing_type)?->label() ?? '-' }}</td>

@@ -10,7 +10,11 @@ class ListingRejectedNotification extends Notification
 {
     use Queueable;
 
-    public function __construct(public Listing $listing) {}
+    public function __construct(
+        public Listing $listing,
+        public ?string $reason = null,
+        public ?int $reviewId = null,
+    ) {}
 
     public function via(object $notifiable): array
     {
@@ -19,12 +23,22 @@ class ListingRejectedNotification extends Notification
 
     public function toArray(object $notifiable): array
     {
+        $message = "{$this->listing->title} belum disetujui oleh pengelola Hub.";
+
+        if (filled($this->reason)) {
+            $message .= " Alasan: {$this->reason}";
+        }
+
+        $suffix = $this->reviewId !== null
+            ? "review:{$this->reviewId}"
+            : (string) ($this->listing->updated_at?->timestamp ?? 0);
+
         return [
             'type' => 'listing_rejected',
-            'dedupe_key' => "listing_rejected:{$this->listing->id}:{$this->listing->updated_at->timestamp}",
+            'dedupe_key' => "listing_rejected:{$this->listing->id}:{$suffix}",
             'title' => 'Listing ditolak',
-            'message' => "{$this->listing->title} belum disetujui oleh pengelola Hub.",
-            'url' => route('notifications.index'),
+            'message' => $message,
+            'url' => route('listings.index', ['status' => 'ditolak']),
         ];
     }
 }
