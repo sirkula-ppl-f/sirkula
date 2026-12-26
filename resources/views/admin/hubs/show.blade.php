@@ -16,12 +16,14 @@
                     {{ __('hub.show.back', [], 'id') }}
                 </a>
 
-                <a
-                    href="{{ route('admin.hubs.edit', $hub) }}"
-                    class="inline-flex items-center rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
-                >
-                    {{ __('hub.show.edit_button', [], 'id') }}
-                </a>
+                @if ($hub->status === 'ACTIVE')
+                    <a
+                        href="{{ route('admin.hubs.edit', $hub) }}"
+                        class="inline-flex items-center rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+                    >
+                        {{ __('hub.show.edit_button', [], 'id') }}
+                    </a>
+                @endif
             </div>
         </div>
 
