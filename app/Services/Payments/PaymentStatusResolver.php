@@ -108,7 +108,21 @@ class PaymentStatusResolver
                 'Pembayaran berhasil dikonfirmasi.'
             );
 
-            NotificationSender::send($order->buyer, new PaymentPaidNotification($order));
+           // Kirim notifikasi ke Pembeli
+            if ($order->buyer) {
+                NotificationSender::send(
+                    $order->buyer,
+                    new PaymentPaidNotification($order)
+                );
+            }
+
+            // Kirim notifikasi ke Penjual
+            if ($order->seller) {
+                NotificationSender::send(
+                    $order->seller,
+                    new PaymentPaidNotification($order)
+                );
+            }
 
             $this->finish($event, PaymentEvent::STATUS_PROCESSED, 'Pembayaran lunas.', $payment);
 
