@@ -20,11 +20,11 @@ class PaymentPendingNotification extends Notification
     public function toArray(object $notifiable): array
     {
         return [
-            'type' => 'payment_pending',
-            'dedupe_key' => "payment_review:{$this->order->id}",
-            'title' => 'Pembayaran sedang diperiksa',
-            'message' => "Pesanan {$this->order->order_number} sedang dicek ke payment gateway.",
-            'url' => route('notifications.index'),
+            'type' => 'payment_paid',
+            'dedupe_key' => "payment_paid:{$this->order->id}:{$notifiable->id}",
+            'title' => 'Pembayaran lunas',
+            'message' => "Pesanan {$this->order->order_number} telah dibayar.",
+            'url' => route('orders.show', $this->order),
         ];
     }
 }
