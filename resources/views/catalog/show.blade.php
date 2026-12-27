@@ -264,24 +264,33 @@
                         @endauth
                     </div>
 
-                    {{-- Informasi Penjual --}}
+                                        {{-- Informasi Penjual --}}
                     <div class="mt-5 rounded-xl border border-gray-200 bg-gray-50/60 p-4 text-sm">
                         <p class="text-xs text-gray-500">Penjual</p>
-                        @if ($listing->storefront)
-                        <a
-                            href="{{ route('storefront.show', $listing->storefront->slug) }}"
-                            dusk="catalog-storefront-link"
-                            class="mt-2 inline-flex items-center text-sm font-semibold text-brand-700 hover:underline"
-                        >
-                            Lihat etalase: {{ $listing->storefront->name }} &rarr;
-                        </a>
+                        @if ($listing->seller)
+                            <a
+                                href="{{ route('profil.show', $listing->seller) }}"
+                                dusk="catalog-seller-profile-link"
+                                class="mt-0.5 inline-flex font-semibold text-brand-700 hover:underline"
+                            >
+                                {{ $listing->seller->name }}
+                            </a>
+                        @else
+                            <p class="mt-0.5 font-semibold text-gray-900">Belum tersedia</p>
                         @endif
-                        </div>
-                        <p class="mt-0.5 font-semibold text-gray-900">
-                            {{ $listing->seller?->name ?? 'Belum tersedia' }}
-                        </p>
-                        @if ($listing->hub)
-                            <p class="mt-0.5 text-xs text-gray-600">
+
+                        @if ($listing->storefront)
+                            <a
+                                href="{{ route('storefront.show', $listing->storefront->slug) }}"
+                                dusk="catalog-storefront-link"
+                                class="mt-2 inline-flex items-center text-sm font-semibold text-brand-700 hover:underline"
+                            >
+                                Lihat etalase: {{ $listing->storefront->name }} &rarr;
+                            </a>
+                        @endif
+
+                         @if ($listing->hub)
+                            <p class="mt-1 text-xs text-gray-600">
                                 Terdaftar di {{ $listing->hub->name }} · Listing disetujui pengelola hub
                             </p>
                         @endif
