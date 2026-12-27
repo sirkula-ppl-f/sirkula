@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\AuditLog;
 use App\Models\Hub;
 use App\Models\HubManager;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -44,17 +46,38 @@ class HubService
 
     public function create(array $data): Hub
     {
-        return Hub::create([
-            ...$data,
-            'status' => 'ACTIVE',
-        ]);
+        return DB::transaction(function () use ($data) {
+            $hub = Hub::create([
+                ...$data,
+                'status' => 'ACTIVE',
+            ]);
+
+            $this->audit('HUB_CREATED', Hub::class, $hub->id, "Menambahkan hub {$hub->name}.");
+
+            return $hub;
+        });
     }
 
     public function update(Hub $hub, array $data): Hub
     {
-        $hub->update($data);
+        return DB::transaction(function () use ($hub, $data) {
+            $lockedHub = Hub::query()
+                ->whereKey($hub->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        return $hub->refresh();
+            if ($lockedHub->status !== 'ACTIVE') {
+                throw ValidationException::withMessages([
+                    'hub' => 'Hub yang sudah diarsipkan tidak dapat diubah.',
+                ]);
+            }
+
+            $lockedHub->update($data);
+
+            $this->audit('HUB_UPDATED', Hub::class, $lockedHub->id, "Memperbarui hub {$lockedHub->name}.");
+
+            return $lockedHub->refresh();
+        });
     }
 
     public function archive(Hub $hub): void
@@ -79,6 +102,8 @@ class HubService
                     'assignment_status' => 'INACTIVE',
                     'deactivated_at' => now(),
                 ]);
+
+            $this->audit('HUB_ARCHIVED', Hub::class, $lockedHub->id, "Mengarsipkan hub {$lockedHub->name}.");
         });
     }
 
@@ -107,6 +132,12 @@ class HubService
                 ]);
             }
 
+            if ($user->isAdmin()) {
+                throw ValidationException::withMessages([
+                    'user_id' => 'Hanya akun warga aktif yang dapat ditugaskan sebagai pengelola Hub.',
+                ]);
+            }
+
             $assignment = HubManager::query()
                 ->where('hub_id', $lockedHub->id)
                 ->where('user_id', $user->id)
@@ -125,16 +156,21 @@ class HubService
                     'assigned_at' => now(),
                     'deactivated_at' => null,
                 ]);
-
-                return;
+            } else {
+                $assignment = HubManager::create([
+                    'hub_id' => $lockedHub->id,
+                    'user_id' => $user->id,
+                    'assignment_status' => 'ACTIVE',
+                    'assigned_at' => now(),
+                ]);
             }
 
-            HubManager::create([
-                'hub_id' => $lockedHub->id,
-                'user_id' => $user->id,
-                'assignment_status' => 'ACTIVE',
-                'assigned_at' => now(),
-            ]);
+            $this->audit(
+                'HUB_MANAGER_ASSIGNED',
+                HubManager::class,
+                $assignment->id,
+                "Menugaskan {$user->name} sebagai pengelola hub {$lockedHub->name}.",
+            );
         });
     }
 
@@ -149,6 +185,7 @@ class HubService
                 ->firstOrFail();
 
             $lockedManager = HubManager::query()
+                ->with('user:id,name')
                 ->whereKey($manager->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -166,7 +203,37 @@ class HubService
                 'deactivated_at' => now(),
             ]);
 
+            $this->audit(
+                'HUB_MANAGER_DEACTIVATED',
+                HubManager::class,
+                $lockedManager->id,
+                'Menonaktifkan pengelola '.($lockedManager->user?->name ?? '#'.$lockedManager->user_id)." pada hub {$lockedHub->name}.",
+            );
+
             return true;
         });
+    }
+
+    private function audit(string $action, string $entityType, int $entityId, string $reason): void
+    {
+        $actorId = Auth::id();
+
+        if ($actorId === null) {
+            return;
+        }
+
+        $request = request();
+
+        AuditLog::create([
+            'user_id' => $actorId,
+            'action' => $action,
+            'entity_type' => $entityType,
+            'entity_id' => $entityId,
+            'result' => 'SUCCESS',
+            'reason' => $reason,
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'created_at' => now(),
+        ]);
     }
 }

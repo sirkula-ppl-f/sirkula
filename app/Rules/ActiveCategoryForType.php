@@ -4,6 +4,7 @@ namespace App\Rules;
 
 use App\Enums\ListingType;
 use App\Models\Category;
+use App\Rules\Concerns\FindsActiveModel;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
@@ -26,28 +27,18 @@ use Illuminate\Contracts\Validation\ValidationRule;
  */
 class ActiveCategoryForType implements ValidationRule
 {
+    use FindsActiveModel;
+
+    private const MESSAGE_KEY = 'validation.active_category';
+
     public function __construct(private ListingType $type) {}
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        // Nilai yang bukan bilangan bulat positif dianggap tidak ditemukan.
-        $isId = is_int($value) || (is_string($value) && ctype_digit($value));
-        $category = $isId ? Category::query()->find((int) $value) : null;
+        $category = $this->findActive(Category::class, $value, $fail);
 
-        if ($category === null) {
-            $fail('validation.active_category.missing')->translate();
-
-            return;
-        }
-
-        if (! $category->is_active) {
-            $fail('validation.active_category.inactive')->translate();
-
-            return;
-        }
-
-        if (! $category->listingTypes()->contains($this->type)) {
-            $fail('validation.active_category.type')->translate(['type' => $this->type->label()]);
+        if ($category !== null && ! $category->listingTypes()->contains($this->type)) {
+            $fail(self::MESSAGE_KEY.'.type')->translate(['type' => $this->type->label()]);
         }
     }
 }

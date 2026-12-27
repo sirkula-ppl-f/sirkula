@@ -1,5 +1,8 @@
 <?php
 
+// Dipakai tiga kali di bawah. Variabel biasa (bukan const/define) karena file lang bisa dimuat berkali-kali.
+$moderationStatus = 'Status moderasi';
+
 return [
 
     /*
@@ -149,7 +152,7 @@ return [
             'all_regions' => 'Semua provinsi',
             'review' => 'Status verifikasi',
             'all_reviews' => 'Semua status verifikasi',
-            'moderation' => 'Status moderasi',
+            'moderation' => $moderationStatus,
             'all_moderations' => 'Semua status moderasi',
             'apply' => 'Terapkan',
             'reset' => 'Reset',
@@ -167,7 +170,7 @@ return [
             'region' => 'Wilayah',
             'price' => 'Harga',
             'review' => 'Status verifikasi',
-            'moderation' => 'Status moderasi',
+            'moderation' => $moderationStatus,
             'catalog' => 'Tampil di katalog',
             'action' => 'Aksi',
         ],
@@ -202,7 +205,7 @@ return [
             'status' => [
                 'review' => 'Status verifikasi hub',
                 'publish' => 'Status publikasi',
-                'moderation' => 'Status moderasi',
+                'moderation' => $moderationStatus,
                 'catalog' => 'Tampil di katalog',
             ],
             'blockers_title' => 'Alasan listing tidak tampil di katalog:',

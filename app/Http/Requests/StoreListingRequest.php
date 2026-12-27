@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\HubMembershipStatus;
 use App\Enums\ItemCondition;
 use App\Enums\ListingType;
 use App\Models\Category;
+use App\Models\HubMembership;
 use App\Rules\ActiveMaterial;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -20,7 +22,7 @@ class StoreListingRequest extends FormRequest
      */
     public static function tipeTersedia(): array
     {
-        return [ListingType::Preloved, ListingType::Recyclable];
+        return [ListingType::Preloved, ListingType::Recyclable, ListingType::Upcycle];
     }
 
     public function authorize(): bool
@@ -64,6 +66,17 @@ class StoreListingRequest extends FormRequest
                 Rule::exists('hubs', 'id')
                     ->where('region_id', $this->wilayah_id)
                     ->where('status', 'ACTIVE'),
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $approved = HubMembership::query()
+                        ->where('hub_id', $value)
+                        ->where('user_id', $this->user()?->id)
+                        ->where('status', HubMembershipStatus::Approved->value)
+                        ->exists();
+
+                    if (! $approved) {
+                        $fail(__('hub-membership.validation.approved_required', [], 'id'));
+                    }
+                },
             ],
             'deskripsi' => 'required|string',
 
@@ -71,6 +84,12 @@ class StoreListingRequest extends FormRequest
             // Untuk tipe lain kedua field ini diabaikan (tidak ikut tersimpan).
             'material_id' => ['exclude_unless:tipe,'.ListingType::Recyclable->value, 'required', new ActiveMaterial],
             'berat_per_lot' => ['exclude_unless:tipe,'.ListingType::Recyclable->value, 'required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99'],
+
+            'storefront_id' => [
+                'exclude_unless:tipe,'.ListingType::Upcycle->value,
+                'required',
+                Rule::exists('storefronts', 'id')->where('user_id', $this->user()?->id),
+            ],
 
             'fotos' => 'required|array|min:1|max:5',
             'fotos.*' => 'image|mimes:jpeg,png,jpg|max:2048',
@@ -90,6 +109,8 @@ class StoreListingRequest extends FormRequest
             'fotos.*.max' => 'Ukuran setiap foto maksimal adalah 2 MB.',
             'fotos.*.mimes' => 'Format foto harus berupa JPEG atau PNG.',
             'fotos.*.image' => 'File yang diunggah harus berupa gambar.',
+            'storefront_id.required' => 'Etalase wajib dipilih untuk produk upcycle.',
+            'storefront_id.exists' => 'Etalase tidak valid. Pilih etalase milikmu.',
         ];
     }
 
@@ -98,6 +119,7 @@ class StoreListingRequest extends FormRequest
         return [
             'material_id' => 'jenis material',
             'berat_per_lot' => 'berat per lot',
+            'storefront_id' => 'etalase',
         ];
     }
 }

@@ -18,8 +18,19 @@
         if (! $isAdmin) {
             $links[] = ['label' => 'Listing Saya', 'route' => 'listings.index', 'active' => 'listings.*'];
             $links[] = ['label' => 'Keranjang', 'route' => 'cart.index', 'active' => 'cart.*', 'dusk' => 'nav-cart'];
+            $links[] = ['label' => __('hub-membership.nav', [], 'id'), 'route' => 'hub-memberships.index', 'active' => 'hub-memberships.*', 'dusk' => 'nav-hub-memberships'];
+
+            if ($user->hubAssignments()->active()->whereHas('hub', fn ($query) => $query->active())->exists()) {
+                $links[] = ['label' => __('hub-membership.manager_nav', [], 'id'), 'route' => 'manager.hub-memberships.index', 'active' => 'manager.hub-memberships.*', 'dusk' => 'nav-manager-hub-memberships'];
+                $links[] = ['label' => __('listing-verification.nav', [], 'id'), 'route' => 'manager.listing-verification.index', 'active' => 'manager.listing-verification.*', 'dusk' => 'nav-listing-verification'];
+            }
         }
         $links[] = ['label' => 'Profil', 'route' => 'profil.edit', 'active' => 'profil.*', 'dusk' => 'nav-profil'];
+
+        if ($isAdmin) {
+            // Admin sebagai peninjau cadangan verifikasi listing (FR-011).
+            $links[] = ['label' => __('listing-verification.nav', [], 'id'), 'route' => 'manager.listing-verification.index', 'active' => 'manager.listing-verification.*', 'dusk' => 'nav-listing-verification'];
+        }
         $links[] = ['label' => 'Aktivitas Sirkular', 'route' => 'circular-activity.index', 'active' => 'circular-activity.*', 'dusk' => 'nav-circular-activity'];
         $links[] = ['label' => __('reference-prices.nav.public'), 'route' => 'reference-prices.index', 'active' => 'reference-prices.*', 'dusk' => 'nav-reference-prices'];
         $links[] = ['label' => 'Notifikasi', 'route' => 'notifications.index', 'active' => 'notifications.*', 'dusk' => 'nav-notifications', 'badge' => $unreadNotificationCount ?? 0];
@@ -51,6 +62,7 @@
                     'heading' => __('listing-moderation.nav.section'),
                     'items' => [
                         ['label' => __('listing-moderation.nav.admin'), 'route' => 'admin.listings.index', 'active' => 'admin.listings.*', 'dusk' => 'nav-admin-listings', 'icon' => 'shield'],
+                        ['label' => __('listing-verification.nav', [], 'id'), 'route' => 'manager.listing-verification.index', 'active' => 'manager.listing-verification.*', 'dusk' => 'nav-admin-listing-verification', 'icon' => 'shield'],
                     ],
                 ],
                 [

@@ -82,32 +82,14 @@ class CategoryService
             $removed = $current->reject(fn (ListingType $type) => $types->contains($type));
             $added = $types->reject(fn (ListingType $type) => $current->contains($type));
 
-            $blocked = $category->listingTypesInUse()->filter(fn (ListingType $type) => $removed->contains($type));
-
-            if ($blocked->isNotEmpty()) {
-                throw ValidationException::withMessages([
-                    'listing_types' => __('master-data.categories.type_in_use', [
-                        'types' => $blocked->map(fn (ListingType $type) => $type->label())->join(', ', ' dan '),
-                    ]),
-                ]);
-            }
+            $this->ensureTypesRemovable($category, $removed);
 
             $category->update([
                 'name' => $data['name'],
                 'description' => $data['description'] ?? null,
             ]);
 
-            if ($removed->isNotEmpty()) {
-                $category->categoryListingTypes()
-                    ->whereIn('listing_type', $removed->map(fn (ListingType $type) => $type->value))
-                    ->delete();
-            }
-
-            $this->addListingTypes($category, $added);
-
-            if ($removed->isNotEmpty() || $added->isNotEmpty()) {
-                $category->touch();
-            }
+            $this->syncListingTypes($category, $removed, $added);
 
             return $category->unsetRelation('categoryListingTypes');
         });
@@ -164,6 +146,47 @@ class CategoryService
             ->map(fn (ListingType|string $value) => $value instanceof ListingType ? $value : ListingType::from($value))
             ->unique(fn (ListingType $type) => $type->value)
             ->values();
+    }
+
+    /**
+     * Tolak penghapusan tipe listing yang masih dipakai listing dengan kategori ini.
+     *
+     * @param  Collection<int, ListingType>  $removed
+     *
+     * @throws ValidationException
+     */
+    private function ensureTypesRemovable(Category $category, Collection $removed): void
+    {
+        $blocked = $category->listingTypesInUse()->filter(fn (ListingType $type) => $removed->contains($type));
+
+        if ($blocked->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'listing_types' => __('master-data.categories.type_in_use', [
+                    'types' => $blocked->map(fn (ListingType $type) => $type->label())->join(', ', ' dan '),
+                ]),
+            ]);
+        }
+    }
+
+    /**
+     * Hapus tipe $removed, tambah tipe $added, dan perbarui updated_at kategori bila ada perubahan.
+     *
+     * @param  Collection<int, ListingType>  $removed
+     * @param  Collection<int, ListingType>  $added
+     */
+    private function syncListingTypes(Category $category, Collection $removed, Collection $added): void
+    {
+        if ($removed->isNotEmpty()) {
+            $category->categoryListingTypes()
+                ->whereIn('listing_type', $removed->map(fn (ListingType $type) => $type->value))
+                ->delete();
+        }
+
+        $this->addListingTypes($category, $added);
+
+        if ($removed->isNotEmpty() || $added->isNotEmpty()) {
+            $category->touch();
+        }
     }
 
     /**

@@ -226,6 +226,7 @@ Karena FK `restrict`, material, provinsi, dan akun admin yang sudah punya harga 
 Harga terbaru untuk pasangan material + provinsi adalah entri dengan `effective_date` <= **hari ini menurut WIB** (Asia/Jakarta), diurutkan `effective_date` terbaru lalu `id` terbesar.
 
 - "Hari ini" hanya dihitung di `ReferencePriceService::today()`. `config/app.php` tetap UTC.
+- Bacaan halaman admin dan publik (riwayat, daftar harga terbaru, tren, pilihan form) ada di `App\Services\ReferencePriceQuery`. `latestFor()` untuk modul lain tetap di `ReferencePriceService`.
 - Entri bertanggal berlaku di masa depan ("Terjadwal") tersimpan dan tampil di riwayat admin, tetapi belum dianggap berlaku di halaman publik maupun di `latestFor()`.
 - Daftar harga terbaru per pasangan memakai subquery berkorelasi (`ReferencePrice::latestPerPair($tanggal)`), bukan window function, supaya jalan di SQLite, MySQL 5.7/8, dan MariaDB.
 
@@ -251,7 +252,7 @@ File `routes/modules/reference-prices.php`. Tidak ada route ubah atau hapus.
 - Hanya entri yang **sudah berlaku** hari ini (WIB). Entri terjadwal tidak tampil di daftar, tabel riwayat, maupun grafik.
 - Hanya **material aktif** dan region **provinsi**. Halaman detail merespons 404 bila material nonaktif, region bukan provinsi, atau pasangan itu belum punya harga yang berlaku (termasuk bila yang ada hanya entri terjadwal).
 - **Nama penerbit tidak ditampilkan**, hanya harga, tanggal berlaku, dan sumber.
-- Daftar (`ReferencePriceService::paginateLatest()`): satu baris per pasangan (harga terbaru), urut nama material lalu nama provinsi, filter `material` dan `provinsi` (nilai yang bukan pilihan di form diabaikan), 15 per halaman.
+- Daftar (`ReferencePriceQuery::paginateLatest()`): satu baris per pasangan (harga terbaru), urut nama material lalu nama provinsi, filter `material` dan `provinsi` (nilai yang bukan pilihan di form diabaikan), 15 per halaman.
 - Detail: kartu harga terbaru, grafik tren (`trendFor()`: satu titik per tanggal berlaku, yaitu entri dengan id terbesar di tanggal itu, maksimal 12 tanggal terakhir), dan tabel riwayat (`paginatePairHistory()`: semua entri yang sudah berlaku termasuk koreksi bertanggal sama, label Berlaku/Riwayat, 15 per halaman).
 - Parameter `kembali` di URL detail membawa filter daftar untuk tautan "Kembali". Hanya `material`, `provinsi`, dan `page` berisi bilangan bulat positif yang dipakai, dan URL-nya dibangun ulang dari nama route.
 
@@ -320,8 +321,8 @@ $harga = ($listing->material && $region)
 
 - `IndonesianFormat` (`app/Support`) untuk semua tampilan uang dan tanggal, supaya formatnya sama di semua halaman.
 - `<x-reference-price.status-badge>`: label teks Berlaku/Terjadwal/Riwayat, tidak hanya warna. `statusOn()` butuh entri yang diambil dengan scope `withCurrentId($tanggal)` memakai tanggal yang sama.
-- `<x-reference-price.trend-chart>`: grafik SVG dari server tanpa JS, `role="img"` dengan `<title>` dan `<desc>` (ringkasan harga awal dan akhir), tiap titik punya tooltip `<title>`. Ambil datanya dengan `ReferencePriceService::trendFor($material, $provinsi)`, jangan query sendiri. Butuh minimal satu data (kosong ditolak dengan `InvalidArgumentException`). Bila ada lebih dari satu grafik di satu halaman, beri `id` berbeda. Tetap sediakan tabel sebagai alternatif teks.
-- Koordinat grafik dihitung `App\Support\TrendChart`. Lebar grafik mengikuti wadah, maksimal 26rem (416px); viewBox 340×200 dengan teks 12, jadi teks ±10,4px di layar 360px dan ±14,7px di desktop.
+- `<x-reference-price.trend-chart>`: grafik SVG dari server tanpa JS, `role="img"` dengan `<title>` dan `<desc>` (ringkasan harga awal dan akhir), tiap titik punya tooltip `<title>`. Ambil datanya dengan `ReferencePriceQuery::trendFor($material, $provinsi)`, jangan query sendiri. Butuh minimal satu data (kosong ditolak dengan `InvalidArgumentException`). Bila ada lebih dari satu grafik di satu halaman, beri `id` berbeda. Tetap sediakan tabel sebagai alternatif teks.
+- Koordinat grafik dihitung `App\Support\TrendChart` (sumbu harga di `App\Support\PriceAxis`). Lebar grafik mengikuti wadah, maksimal 26rem (416px); viewBox 340×200 dengan teks 12, jadi teks ±10,4px di layar 360px dan ±14,7px di desktop.
 
 ### Factory untuk tes modul lain
 
@@ -430,20 +431,24 @@ Admin menonaktifkan atau memulihkan visibilitas listing bermasalah dengan alasan
 
 `Listing::scopePurchasable()` dan `$listing->isPurchasable()` sekarang mensyaratkan: `moderation_status = VISIBLE`, `review_status = APPROVED`, `publish_status = ACTIVE`, `stock > 0`, penjual `ACTIVE`, dan hub `ACTIVE` (bila listing terhubung ke hub).
 
-Katalog, detail katalog, keranjang, dan checkout memakai aturan ini, jadi listing `HIDDEN` otomatis hilang tanpa perubahan di modul itu. Untuk menampilkan **alasan** listing tidak tayang, pakai `ListingModerationService::visibilityBlockers($listing)`: daftar key lang `listing-moderation.blockers.*` dengan urutan sama seperti syarat di atas. Daftar itu kosong jika dan hanya jika `isPurchasable()` bernilai true.
+Katalog, detail katalog, keranjang, dan checkout memakai aturan ini, jadi listing `HIDDEN` otomatis hilang tanpa perubahan di modul itu. Untuk menampilkan **alasan** listing tidak tayang, pakai `$listing->visibilityBlockers()` (atau `ListingModerationService::visibilityBlockers($listing)`, yang mendelegasikan ke sana): daftar key lang `listing-moderation.blockers.*` dengan urutan sama seperti syarat di atas. Daftar itu kosong jika dan hanya jika `isPurchasable()` bernilai true.
 
 ### Service
 
 ```php
 use App\Services\ListingModerationService;
+use App\Support\ModerationContext;
 use App\Support\RequestId;
 
 $moderasi = app(ListingModerationService::class);
+$konteks = new ModerationContext($admin, $alasan, RequestId::for($request)); // alasan di-trim
 
-$moderasi->deactivate($listing, $admin, $alasan, RequestId::for($request)); // VISIBLE → HIDDEN
-$moderasi->restore($listing, $admin, $alasan, RequestId::for($request));    // HIDDEN → VISIBLE
-$moderasi->visibilityBlockers($listing);                                    // list<string> key lang
+$moderasi->deactivate($listing, $konteks); // VISIBLE → HIDDEN
+$moderasi->restore($listing, $konteks);    // HIDDEN → VISIBLE
+$moderasi->visibilityBlockers($listing);   // list<string> key lang, sama dengan $listing->visibilityBlockers()
 ```
+
+Bacaan halaman admin (daftar listing, riwayat moderasi, detail, jumlah pesanan, pilihan filter) ada di `App\Services\ListingModerationQuery`.
 
 - Hanya `moderation_status` yang diubah. Tidak ada penulisan ke `orders`, `order_items`, `payments`, `payment_events`, atau `cart_items`, dan tidak ada yang dihapus. Pesanan lama tetap utuh, dan notifikasi pembayaran untuk pesanan yang sedang berjalan tetap diproses sampai lunas.
 - Berjalan di `DB::transaction` dengan `lockForUpdate` pada baris listing.
@@ -543,7 +548,7 @@ Factory riwayat tidak mengubah status listing. Untuk alur sungguhan pakai `Listi
 - Integrasi dengan alur revisi dan verifikasi hub (PBI-03) baru diuji lewat fixture `review_status`. Perlu dicek ulang setelah PBI-03 merge.
 - Kolom dan filter wilayah di halaman admin memakai `listings.region_id` saja, tanpa fallback ke wilayah penjual.
 - Tombol Nonaktifkan di form belum memakai varian danger, karena `<x-button>` belum punya varian itu. Tombol konfirmasi di dialog sudah memakai varian danger.
-- Escape LIKE di `ListingModerationService::whereContains()` disalin dari `HandlesMasterData::searchName()` (PBI-04), jadi kodenya terduplikasi.
+- Escape LIKE di `ListingModerationQuery::whereContains()` disalin dari `HandlesMasterData::searchName()` (PBI-04), jadi kodenya terduplikasi.
 - Tidak ada moderasi massal dan tidak ada hapus permanen. Listing yang punya riwayat moderasi tidak bisa dihapus (FK `restrict`).
 
 ### Tes

@@ -6,10 +6,10 @@ use App\Enums\ReferencePriceStatus;
 use App\Http\Controllers\Admin\Concerns\ListsMasterData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreReferencePriceRequest;
+use App\Services\ReferencePriceQuery;
 use App\Services\ReferencePriceService;
 use App\Support\IndonesianFormat;
 use Carbon\CarbonImmutable;
-use DateTimeImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -23,7 +23,20 @@ class ReferencePriceController extends Controller
 {
     use ListsMasterData;
 
-    public function __construct(private ReferencePriceService $prices) {}
+    /**
+     * Filter riwayat: parameter query string => key filter ReferencePriceQuery::paginateHistory().
+     */
+    private const FILTER_KEYS = [
+        'material' => 'material',
+        'provinsi' => 'region',
+        'dari' => 'from',
+        'sampai' => 'until',
+    ];
+
+    public function __construct(
+        private ReferencePriceService $prices,
+        private ReferencePriceQuery $query,
+    ) {}
 
     public function index(Request $request): View|RedirectResponse
     {
@@ -34,18 +47,13 @@ class ReferencePriceController extends Controller
             'sampai' => $this->queryDate($request, 'sampai'),
         ];
 
-        $prices = $this->prices->paginateHistory([
-            'material' => $filters['material'],
-            'region' => $filters['provinsi'],
-            'from' => $filters['dari'],
-            'until' => $filters['sampai'],
-        ]);
+        $prices = $this->query->paginateHistory($this->serviceFilters($filters, self::FILTER_KEYS));
 
         return $this->redirectIfPageEmpty($request, $prices) ?? view('admin.reference-prices.index', [
             'prices' => $prices,
             'filters' => $filters,
-            'materials' => $this->prices->materialFilterOptions(),
-            'provinces' => $this->prices->provinceOptions(),
+            'materials' => $this->query->materialFilterOptions(),
+            'provinces' => $this->query->provinceOptions(),
             'today' => $this->prices->today(),
         ]);
     }
@@ -57,9 +65,9 @@ class ReferencePriceController extends Controller
     public function create(Request $request): View
     {
         return view('admin.reference-prices.create', [
-            'materials' => $this->prices->activeMaterialOptions(),
-            'provinces' => $this->prices->provinceOptions(),
-            'selection' => $this->prices->currentForSelection($request->old('material_id'), $request->old('region_id')),
+            'materials' => $this->query->activeMaterialOptions(),
+            'provinces' => $this->query->provinceOptions(),
+            'selection' => $this->query->currentForSelection($request->old('material_id'), $request->old('region_id')),
             'today' => $this->prices->today(),
             'minDate' => CarbonImmutable::parse(ReferencePriceService::MIN_EFFECTIVE_DATE),
             'maxDate' => $this->prices->maxEffectiveDate(),
@@ -82,32 +90,5 @@ class ReferencePriceController extends Controller
                 'price' => IndonesianFormat::pricePerKg($price->price_per_kg),
                 'date' => IndonesianFormat::date($price->effective_date),
             ]));
-    }
-
-    /**
-     * Id dari query string. Selain bilangan bulat positif dianggap tidak diisi.
-     */
-    private function queryId(Request $request, string $key): ?int
-    {
-        $value = $this->queryText($request, $key);
-
-        return $value !== null && ctype_digit($value) && (int) $value > 0 ? (int) $value : null;
-    }
-
-    /**
-     * Tanggal 'Y-m-d' dari query string. Tanggal yang tidak valid dianggap tidak diisi.
-     */
-    private function queryDate(Request $request, string $key): ?string
-    {
-        $value = $this->queryText($request, $key);
-
-        if ($value === null) {
-            return null;
-        }
-
-        // Tanggal yang meluap (misalnya 2026-13-45) ikut ditolak karena hasil format-nya berbeda.
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-
-        return $date !== false && $date->format('Y-m-d') === $value ? $value : null;
     }
 }

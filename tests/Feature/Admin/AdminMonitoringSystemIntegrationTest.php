@@ -13,6 +13,7 @@ use App\Services\CartService;
 use App\Services\CheckoutService;
 use App\Services\ListingModerationService;
 use App\Services\Payments\PaymentService;
+use App\Support\ModerationContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\InteractsWithMidtrans;
 use Tests\TestCase;
@@ -130,9 +131,7 @@ class AdminMonitoringSystemIntegrationTest extends TestCase
         // 3. Admin menonaktifkan listing tersisa (PBI-06) & menangguhkan akun pembeli (PBI-19)
         $moderationService->deactivate(
             $listingMasihTersedia->fresh(),
-            $admin,
-            'Informasi kondisi barang perlu diperjelas.',
-            'req-pbi21-mod-001'
+            new ModerationContext($admin, 'Informasi kondisi barang perlu diperjelas.', 'req-pbi21-mod-001')
         );
 
         $this->actingAs($admin)

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Admin\Concerns\ListsMasterData;
 use App\Models\Material;
 use App\Models\Region;
+use App\Services\ReferencePriceQuery;
 use App\Services\ReferencePriceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,12 +26,23 @@ class ReferencePriceController extends Controller
      */
     private const BACK_KEYS = ['material', 'provinsi', 'page'];
 
-    public function __construct(private ReferencePriceService $prices) {}
+    /**
+     * Filter daftar: parameter query string => key filter ReferencePriceQuery::paginateLatest().
+     */
+    private const FILTER_KEYS = [
+        'material' => 'material',
+        'provinsi' => 'region',
+    ];
+
+    public function __construct(
+        private ReferencePriceService $prices,
+        private ReferencePriceQuery $query,
+    ) {}
 
     public function index(Request $request): View|RedirectResponse
     {
-        $materials = $this->prices->activeMaterialOptions();
-        $provinces = $this->prices->provinceOptions();
+        $materials = $this->query->activeMaterialOptions();
+        $provinces = $this->query->provinceOptions();
 
         // Nilai yang bukan pilihan di form (misalnya material nonaktif) diabaikan, jadi filter yang
         // dipakai selalu sama dengan yang terlihat terpilih.
@@ -39,10 +51,7 @@ class ReferencePriceController extends Controller
             'provinsi' => $this->optionId($request, 'provinsi', $provinces),
         ];
 
-        $prices = $this->prices->paginateLatest([
-            'material' => $filters['material'],
-            'region' => $filters['provinsi'],
-        ]);
+        $prices = $this->query->paginateLatest($this->serviceFilters($filters, self::FILTER_KEYS));
 
         return $this->redirectIfPageEmpty($request, $prices) ?? view('reference-prices.index', [
             'prices' => $prices,
@@ -58,18 +67,18 @@ class ReferencePriceController extends Controller
      */
     public function show(Request $request, Material $material, Region $region): View|RedirectResponse
     {
-        $latest = $this->prices->publicLatestFor($material, $region);
+        $latest = $this->query->publicLatestFor($material, $region);
 
         abort_if($latest === null, 404);
 
-        $history = $this->prices->paginatePairHistory($material, $region);
+        $history = $this->query->paginatePairHistory($material, $region);
 
         return $this->redirectIfPageEmpty($request, $history) ?? view('reference-prices.show', [
             'material' => $material,
             'region' => $region,
             'latest' => $latest,
             'history' => $history,
-            'trend' => $this->prices->trendFor($material, $region),
+            'trend' => $this->query->trendFor($material, $region),
             'today' => $this->prices->today(),
             'backUrl' => route('reference-prices.index', $this->backQuery($request)),
         ]);
@@ -126,13 +135,5 @@ class ReferencePriceController extends Controller
         }
 
         return $query;
-    }
-
-    /**
-     * Bilangan bulat positif dari teks berisi angka saja, selain itu null.
-     */
-    private function positiveInt(mixed $value): ?int
-    {
-        return is_string($value) && ctype_digit($value) && (int) $value > 0 ? (int) $value : null;
     }
 }

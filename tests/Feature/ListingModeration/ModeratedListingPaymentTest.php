@@ -9,6 +9,7 @@ use App\Models\OrderItem;
 use App\Models\PaymentEvent;
 use App\Models\User;
 use App\Services\ListingModerationService;
+use App\Support\ModerationContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\InteractsWithMidtrans;
 use Tests\TestCase;
@@ -56,7 +57,7 @@ class ModeratedListingPaymentTest extends TestCase
 
     private function nonaktifkan(Listing $listing): void
     {
-        app(ListingModerationService::class)->deactivate($listing, $this->admin, 'Listing dilaporkan tidak sesuai foto.', 'req-bayar-0001');
+        app(ListingModerationService::class)->deactivate($listing, new ModerationContext($this->admin, 'Listing dilaporkan tidak sesuai foto.', 'req-bayar-0001'));
 
         $this->assertFalse($listing->fresh()->isPurchasable());
     }

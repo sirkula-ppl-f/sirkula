@@ -1,5 +1,5 @@
 @props([
-    // Koleksi ReferencePrice, satu per tanggal berlaku (ReferencePriceService::trendFor()). Minimal satu.
+    // Koleksi ReferencePrice, satu per tanggal berlaku (ReferencePriceQuery::trendFor()). Minimal satu.
     'prices',
     // Judul grafik untuk pembaca layar (<title>).
     'title',
@@ -50,7 +50,7 @@
         @foreach ($chart->priceTicks() as $tick)
             <line
                 x1="{{ $chart->plotLeft() }}" y1="{{ $tick['y'] }}"
-                x2="{{ $chart->plotRight() }}" y2="{{ $tick['y'] }}"
+                x2="{{ TrendChart::PLOT_RIGHT }}" y2="{{ $tick['y'] }}"
                 class="stroke-gray-200" stroke-width="1"
             />
             <text x="{{ $tick['labelX'] }}" y="{{ $tick['labelY'] }}" text-anchor="end" class="fill-gray-600" data-price-tick>{{ $tick['label'] }}</text>
@@ -58,8 +58,8 @@
 
         {{-- Sumbu tanggal --}}
         <line
-            x1="{{ $chart->plotLeft() }}" y1="{{ $chart->plotBottom() }}"
-            x2="{{ $chart->plotRight() }}" y2="{{ $chart->plotBottom() }}"
+            x1="{{ $chart->plotLeft() }}" y1="{{ TrendChart::PLOT_BOTTOM }}"
+            x2="{{ TrendChart::PLOT_RIGHT }}" y2="{{ TrendChart::PLOT_BOTTOM }}"
             class="stroke-gray-400" stroke-width="1"
         />
 

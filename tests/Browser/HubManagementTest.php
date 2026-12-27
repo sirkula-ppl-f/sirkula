@@ -185,4 +185,25 @@ class HubManagementTest extends DuskTestCase
 
         $this->assertNotNull($manager->fresh()->deactivated_at);
     }
+
+    public function test_admin_tidak_ditawarkan_sebagai_pengelola_dan_hub_arsip_tidak_bisa_diedit_di_browser(): void
+    {
+        $admin = User::factory()->admin()->create(['name' => 'Admin Utama']);
+        User::factory()->admin()->create(['name' => 'Admin Cadangan']);
+        $region = $this->buatWilayah();
+        $hub = $this->buatHub($region, ['status' => 'ARCHIVED']);
+
+        $activeHub = $this->buatHub($region, ['name' => 'Hub Aktif']);
+
+        $this->browse(function (Browser $browser) use ($admin, $hub, $activeHub) {
+            $browser->loginAs($admin)
+                ->visit('/admin/pusat-komunitas/'.$activeHub->id)
+                ->assertPresent('[dusk="hub-manager-user-select"]')
+                ->assertDontSeeIn('[dusk="hub-manager-user-select"]', 'Admin Cadangan')
+                ->visit('/admin/pusat-komunitas/'.$hub->id)
+                ->assertDontSee('Edit Hub')
+                ->visit('/admin/pusat-komunitas/'.$hub->id.'/ubah')
+                ->waitForText('Hub yang sudah diarsipkan tidak dapat diubah.');
+        });
+    }
 }

@@ -4,8 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Admin\Concerns\ListsMasterData;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Admin\StoreMaterialRequest;
-use App\Http\Requests\Admin\UpdateMaterialRequest;
+use App\Http\Requests\Admin\MaterialRequest;
 use App\Models\Material;
 use App\Services\MaterialService;
 use Illuminate\Http\RedirectResponse;
@@ -41,7 +40,7 @@ class MaterialController extends Controller
         return view('admin.materials.create');
     }
 
-    public function store(StoreMaterialRequest $request): RedirectResponse
+    public function store(MaterialRequest $request): RedirectResponse
     {
         $material = $this->materials->create($request->validated());
 
@@ -56,7 +55,7 @@ class MaterialController extends Controller
         ]);
     }
 
-    public function update(UpdateMaterialRequest $request, Material $material): RedirectResponse
+    public function update(MaterialRequest $request, Material $material): RedirectResponse
     {
         $this->materials->update($material, $request->validated());
 

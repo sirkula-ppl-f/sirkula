@@ -29,7 +29,11 @@ class Listing extends Model
 
     public const REVIEW_APPROVED = 'APPROVED';
 
+    public const REVIEW_REJECTED = 'REJECTED';
+
     public const PUBLISH_ACTIVE = 'ACTIVE';
+
+    public const PUBLISH_ARCHIVED = 'ARCHIVED';
 
     protected $guarded = [];
 
@@ -87,6 +91,16 @@ class Listing extends Model
     }
 
     /**
+     * Relasi ke etalase (khusus listing produk upcycle).
+     *
+     * @return BelongsTo<Storefront, $this>
+     */
+    public function storefront(): BelongsTo
+    {
+        return $this->belongsTo(Storefront::class);
+    }
+
+    /**
      * Relasi ke hub komunitas verifikator.
      *
      * @return BelongsTo<Hub, $this>
@@ -134,6 +148,47 @@ class Listing extends Model
             && ($this->hub_id === null || $this->hub?->status === 'ACTIVE');
     }
 
+    /**
+     * Key lang alasan listing tidak tampil di katalog (PBI-06), urut sama dengan syarat scopePurchasable().
+     * Kosong jika dan hanya jika isPurchasable() bernilai true.
+     *
+     * Relasi seller dan hub sebaiknya sudah dimuat supaya tidak ada query per listing.
+     *
+     * @return list<string>
+     */
+    public function visibilityBlockers(): array
+    {
+        $blockers = [];
+
+        if ($this->moderation_status !== ListingModerationStatus::Visible) {
+            $blockers[] = 'listing-moderation.blockers.moderated';
+        }
+
+        if ($this->review_status !== self::REVIEW_APPROVED) {
+            $blockers[] = $this->review_status === self::REVIEW_PENDING
+                ? 'listing-moderation.blockers.review_pending'
+                : 'listing-moderation.blockers.review_not_approved';
+        }
+
+        if ($this->publish_status !== self::PUBLISH_ACTIVE) {
+            $blockers[] = 'listing-moderation.blockers.not_published';
+        }
+
+        if (! ($this->stock > 0)) {
+            $blockers[] = 'listing-moderation.blockers.out_of_stock';
+        }
+
+        if ($this->seller?->isActive() !== true) {
+            $blockers[] = 'listing-moderation.blockers.seller_inactive';
+        }
+
+        if ($this->hub_id !== null && $this->hub?->status !== 'ACTIVE') {
+            $blockers[] = 'listing-moderation.blockers.hub_inactive';
+        }
+
+        return $blockers;
+    }
+
     /** @return HasMany<ListingImage, $this> */
     public function images(): HasMany
     {
@@ -148,6 +203,16 @@ class Listing extends Model
     public function moderations(): HasMany
     {
         return $this->hasMany(ListingModeration::class)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Riwayat keputusan verifikasi oleh pengelola Hub, terbaru di atas.
+     */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(ListingReview::class)
             ->orderByDesc('created_at')
             ->orderByDesc('id');
     }
