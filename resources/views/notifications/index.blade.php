@@ -2,11 +2,10 @@
     <div class="max-w-7xl w-full mx-auto px-6 lg:px-12 pt-8 pb-16">
 
         <div class="mb-4">
-            <a class="inline-flex items-center text-sm font-semibold text-brand-600 hover:text-brand-700 transition-colors"
-               href="{{ route('profil.edit') }}">
-                &larr; Kembali ke Profil Publik
-            </a>
-        </div>
+    <a href="{{ route('dashboard') }}" class="text-sm text-gray-600 hover:text-gray-900">
+        &larr; Kembali ke Dashboard
+    </a>
+    </div>
 
         <h1 class="text-3xl font-bold text-gray-900">Notifikasi</h1>
         <p class="mt-1 text-gray-500">Keputusan keanggotaan, verifikasi listing, dan status pembayaran</p>
