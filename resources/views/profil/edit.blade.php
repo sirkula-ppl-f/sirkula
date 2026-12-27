@@ -9,10 +9,20 @@
             </a>
         </div>
 
-        <!-- Page Title -->
-        <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight mb-8">
-            Edit Profil Publik
-        </h1>
+                <!-- Page Title & Public Profile Action -->
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-8">
+            <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">
+                Edit Profil Publik
+            </h1>
+
+            <a
+                href="{{ route('profil.show', $user) }}"
+                dusk="view-public-profile-button"
+                class="inline-flex items-center px-4 py-2.5 rounded-xl border border-brand-600 text-brand-700 bg-white hover:bg-brand-50 text-sm font-semibold transition"
+            >
+                Lihat Profil Publik
+            </a>
+        </div>
 
         {{-- Notifikasi Sukses --}}
         @if (session('success'))
