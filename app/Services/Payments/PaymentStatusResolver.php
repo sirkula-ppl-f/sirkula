@@ -108,7 +108,7 @@ class PaymentStatusResolver
                 'Pembayaran berhasil dikonfirmasi.'
             );
 
-           // Kirim notifikasi ke Pembeli
+            // Kirim notifikasi ke Pembeli
             if ($order->buyer) {
                 NotificationSender::send(
                     $order->buyer,
