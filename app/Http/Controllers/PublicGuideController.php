@@ -9,14 +9,13 @@ class PublicGuideController extends Controller
 {
     public function index(): View
     {
-        $guides = Guide::query()
-            ->where('status', 'published')
-            ->orderBy('placement')
+        $guides = Guide::published()
+            ->with('placements')
             ->orderBy('title')
             ->get();
 
         foreach ($guides as $guide) {
-            $guide->increment('view_count');
+            $guide->increment('views_count');
         }
 
         return view('guides.public', compact('guides'));
