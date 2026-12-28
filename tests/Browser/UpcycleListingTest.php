@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Hub;
 use App\Models\HubMembership;
 use App\Models\Listing;
+use App\Models\Material;
 use App\Models\Region;
 use App\Models\Storefront;
 use App\Models\User;
@@ -64,7 +65,12 @@ class UpcycleListingTest extends DuskTestCase
             'region' => $region,
             'hub' => $hub,
             'preloved' => Category::factory()->forTypes(ListingType::Preloved)->create(),
+<<<<<<< HEAD
             'upcycle' => Category::factory()->forTypes(ListingType::Upcycle)->create(),
+=======
+            'daurUlang' => Category::factory()->forTypes(ListingType::Recyclable)->create(),
+            'material' => Material::factory()->create(['name' => 'Plastik PET']),
+>>>>>>> da633bf49ec8e73baab00ee78a8f10087fc0f65e
         ];
     }
 
