@@ -14,46 +14,63 @@ use Illuminate\Support\Facades\Log;
  */
 class PaymentReconciliationService
 {
+    /** Pembayaran yang lebih tua dari ini tidak dicek lagi ke gateway. */
+    public const JENDELA_JAM = 24;
+
     public function __construct(
         private readonly PaymentGateway $gateway,
         private readonly PaymentStatusResolver $resolver,
     ) {}
 
     /**
-     * @return int jumlah pembayaran yang hasilnya diproses ulang
+     * @return int jumlah event yang berhasil diproses
      */
     public function reconcile(int $olderThanMinutes = 15): int
     {
-        $batas = now()->subMinutes($olderThanMinutes);
+        $diproses = $this->ulangiEventTertahan();
 
         $payments = Payment::query()
             ->where('status', 'PENDING')
-            ->where('updated_at', '<=', $batas)
+            ->where('updated_at', '<=', now()->subMinutes($olderThanMinutes))
+            ->where('created_at', '>=', now()->subHours(self::JENDELA_JAM))
             ->get();
-
-        $diproses = 0;
 
         foreach ($payments as $payment) {
             try {
                 $payload = $this->gateway->fetchStatus($payment->provider_ref);
+                $event = $this->catat($payment, $payload);
+
+                if ($event === null) {
+                    continue;
+                }
+
+                $this->resolver->process($event);
+                $diproses++;
             } catch (\Throwable $e) {
-                Log::warning('Rekonsiliasi gagal diambil dari gateway', [
-                    'provider_ref' => $payment->provider_ref,
-                    'error' => $e->getMessage(),
-                ]);
-
-                continue;
+                $this->catatGagal($payment->provider_ref, $e);
             }
-
-            $event = $this->catat($payment, $payload);
-
-            if ($event === null) {
-                continue;
-            }
-
-            $this->resolver->process($event);
-            $diproses++;
         }
+
+        return $diproses;
+    }
+
+    /** Event yang tertahan di PENDING (karena error sebelumnya) dicoba lagi. */
+    private function ulangiEventTertahan(): int
+    {
+        $diproses = 0;
+
+        PaymentEvent::query()
+            ->where('process_status', PaymentEvent::STATUS_PENDING)
+            ->where('created_at', '>=', now()->subHours(self::JENDELA_JAM))
+            ->orderBy('id')
+            ->each(function (PaymentEvent $event) use (&$diproses) {
+                try {
+                    $this->resolver->process($event);
+                    $diproses++;
+                } catch (\Throwable $e) {
+                    $this->catatGagal($event->provider_ref, $e);
+                }
+            });
 
         return $diproses;
     }
@@ -66,12 +83,15 @@ class PaymentReconciliationService
             return null;
         }
 
-        $fingerprint = hash('sha256', implode('|', [
-            'reconcile',
-            $payment->provider_ref,
-            $status,
-            (string) ($payload['transaction_time'] ?? ''),
-        ]));
+        // Field yang sama dengan fingerprint webhook di PaymentService, supaya perubahan
+        // fraud_status (challenge lalu accept) tidak dianggap duplikat.
+        $parts = [];
+
+        foreach (['order_id', 'transaction_id', 'transaction_status', 'status_code', 'gross_amount', 'fraud_status', 'transaction_time'] as $field) {
+            $parts[] = is_scalar($payload[$field] ?? null) ? (string) $payload[$field] : '';
+        }
+
+        $fingerprint = hash('sha256', implode('|', $parts));
 
         if (PaymentEvent::query()->where('fingerprint', $fingerprint)->exists()) {
             return null;
@@ -85,6 +105,14 @@ class PaymentReconciliationService
             'payload' => $payload,
             'process_status' => PaymentEvent::STATUS_PENDING,
             'received_at' => now(),
+        ]);
+    }
+
+    private function catatGagal(string $providerRef, \Throwable $e): void
+    {
+        Log::warning('Rekonsiliasi pembayaran gagal, dicoba lagi berikutnya', [
+            'provider_ref' => $providerRef,
+            'error' => class_basename($e),
         ]);
     }
 }

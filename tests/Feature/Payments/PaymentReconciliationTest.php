@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Services\Payments\PaymentGateway;
 use App\Services\Payments\PaymentReconciliationService;
+use App\Services\Payments\PaymentStatusResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\FakePaymentGateway;
 use Tests\Support\InteractsWithMidtrans;
@@ -101,5 +102,79 @@ class PaymentReconciliationTest extends TestCase
         $this->orderDenganPayment();
 
         $this->artisan('payments:reconcile')->assertSuccessful();
+    }
+
+    public function test_error_saat_proses_tidak_menghentikan_pembayaran_lain_dan_dicoba_ulang(): void
+    {
+        $this->setUpMidtrans();
+        $orderA = $this->orderDenganPayment(['total' => 112500]);
+        $orderB = $this->orderDenganPayment(['total' => 112500]);
+
+        app()->instance(PaymentGateway::class, $this->gatewayDenganStatus('settlement', 112500));
+
+        $asli = app(PaymentStatusResolver::class);
+        $mock = \Mockery::mock(PaymentStatusResolver::class);
+        $mock->shouldReceive('process')->once()->andThrow(new \RuntimeException('gagal sementara'));
+        $mock->shouldReceive('process')->andReturnUsing(fn (PaymentEvent $e) => $asli->process($e));
+        app()->instance(PaymentStatusResolver::class, $mock);
+
+        $this->assertSame(1, app(PaymentReconciliationService::class)->reconcile(0));
+
+        $this->assertSame(1, Order::query()->where('status', Order::STATUS_PAID)->count());
+        $this->assertSame(1, PaymentEvent::query()->where('process_status', PaymentEvent::STATUS_PENDING)->count());
+
+        $this->assertSame(1, app(PaymentReconciliationService::class)->reconcile(0));
+        $this->assertSame(2, Order::query()->where('status', Order::STATUS_PAID)->count());
+    }
+
+    public function test_perubahan_fraud_status_tidak_dianggap_duplikat(): void
+    {
+        $this->setUpMidtrans();
+        $order = $this->orderDenganPayment(['total' => 112500]);
+
+        app()->instance(PaymentGateway::class, new class(112500) extends FakePaymentGateway
+        {
+            private array $urutan = [
+                ['capture', 'challenge'],
+                ['capture', 'accept'],
+            ];
+
+            public function __construct(private int $gross) {}
+
+            public function fetchStatus(string $providerRef): array
+            {
+                [$status, $fraud] = count($this->urutan) > 1 ? array_shift($this->urutan) : $this->urutan[0];
+
+                return [
+                    'order_id' => $providerRef,
+                    'transaction_id' => 'trx-'.$providerRef,
+                    'transaction_status' => $status,
+                    'status_code' => '200',
+                    'gross_amount' => number_format($this->gross, 2, '.', ''),
+                    'fraud_status' => $fraud,
+                    'transaction_time' => '2026-11-15 10:00:00',
+                ];
+            }
+        });
+
+        $service = app(PaymentReconciliationService::class);
+        $service->reconcile(0);
+        $this->assertNotSame(Order::STATUS_PAID, $order->fresh()->status);
+
+        $service->reconcile(0);
+        $this->assertSame(Order::STATUS_PAID, $order->fresh()->status);
+        $this->assertSame(2, PaymentEvent::query()->count());
+    }
+
+    public function test_pembayaran_lebih_dari_24_jam_tidak_dicek_lagi(): void
+    {
+        $this->setUpMidtrans();
+        $order = $this->orderDenganPayment(['total' => 112500]);
+        Payment::sole()->update(['created_at' => now()->subDays(2), 'updated_at' => now()->subDays(2)]);
+
+        app()->instance(PaymentGateway::class, $this->gatewayDenganStatus('settlement', 112500));
+
+        $this->assertSame(0, app(PaymentReconciliationService::class)->reconcile(0));
+        $this->assertSame(Order::STATUS_PENDING_PAYMENT, $order->fresh()->status);
     }
 }
