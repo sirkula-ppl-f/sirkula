@@ -14,16 +14,36 @@ final class MonitoringCsvExporter
      */
     private const CSV_FORMULA_PREFIXES = ['=', '+', '-', '@', "\t", "\r", "\n"];
 
+    /** @var array<string, array{title: string, columns: array<string, string>, amount: string}> */
+    private const SECTIONS = [
+        'by_type' => [
+            'title' => 'Per Tipe Listing',
+            'columns' => ['label' => 'Tipe Listing'],
+            'amount' => 'subtotal_amount',
+        ],
+        'monthly_series' => [
+            'title' => 'Tren Bulanan',
+            'columns' => ['label' => 'Bulan (WIB)'],
+            'amount' => 'total_amount',
+        ],
+        'by_region' => [
+            'title' => 'Per Wilayah',
+            'columns' => ['region_name' => 'Wilayah'],
+            'amount' => 'subtotal_amount',
+        ],
+        'by_hub' => [
+            'title' => 'Per Wilayah & Hub',
+            'columns' => ['region_name' => 'Wilayah', 'hub_name' => 'Hub Komunitas'],
+            'amount' => 'subtotal_amount',
+        ],
+    ];
+
     public function rows(array $data, string $periodLabel): array
     {
         $rows = $this->summary($data['filters'], $data['kpis'], $periodLabel);
-        $this->appendSection($rows, 'Per Tipe Listing', ['label' => 'Tipe Listing'], $data['by_type']);
-        $this->appendSection($rows, 'Tren Bulanan', ['label' => 'Bulan (WIB)'], $data['monthly_series'], 'total_amount');
-        $this->appendSection($rows, 'Per Wilayah', ['region_name' => 'Wilayah'], $data['by_region']);
-        $this->appendSection($rows, 'Per Wilayah & Hub', [
-            'region_name' => 'Wilayah',
-            'hub_name' => 'Hub Komunitas',
-        ], $data['by_hub']);
+        foreach (self::SECTIONS as $key => $section) {
+            $this->appendSection($rows, $section, $data[$key]);
+        }
 
         return $rows;
     }
@@ -66,9 +86,10 @@ final class MonitoringCsvExporter
         return $rows;
     }
 
-    /** @param array<string, string> $columns Nama kolom data dan judulnya di CSV. */
-    private function appendSection(array &$rows, string $title, array $columns, array $items, string $amountKey = 'subtotal_amount'): void
+    /** @param array{title: string, columns: array<string, string>, amount: string} $section */
+    private function appendSection(array &$rows, array $section, array $items): void
     {
+        $columns = $section['columns'];
         $rows[] = [];
         $rows[] = self::sanitizeCsvRow([
             'Bagian', ...array_values($columns), 'Pesanan Lunas', 'Jumlah Unit/Lot',
@@ -78,7 +99,7 @@ final class MonitoringCsvExporter
         foreach ($items as $item) {
             $labels = array_map(fn (string $key) => $item[$key], array_keys($columns));
             $rows[] = self::sanitizeCsvRow([
-                $title, ...$labels, $item['orders_count'], $item['quantity_total'], $item[$amountKey],
+                $section['title'], ...$labels, $item['orders_count'], $item['quantity_total'], $item[$section['amount']],
                 $item['known_weight_kg'] !== null ? $this->formatCsvWeight($item['known_weight_kg']) : 'Tidak diketahui',
                 $item['items_without_weight_count'],
             ]);
