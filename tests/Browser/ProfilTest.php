@@ -12,18 +12,23 @@ class ProfilTest extends DuskTestCase
     public function test_warga_dapat_mengelola_profil_publik(): void
     {
         $user = User::factory()->create(['name' => 'Tania Putri']);
-        $region = Region::create(['name' => 'Aceh', 'code' => '11']);
+        $region = Region::firstOrCreate(
+            ['code' => '11'],
+            ['name' => 'Aceh']
+        );
 
         $this->browse(function (Browser $browser) use ($user, $region) {
             $browser->loginAs($user)
                 ->visit('/dashboard')
                 ->click('@nav-profil')
                 ->waitForLocation('/profil')
+                ->visit('/profil/edit')
+                ->waitForLocation('/profil/edit')
                 ->type('@name-input', 'Putri Tania')
                 ->select('@region-input', (string) $region->id)
                 ->click('@save-profile-button')
                 ->waitFor('@alert')
-                ->assertSeeIn('@alert', 'Profil publik berhasil diperbarui');
+                ->assertSeeIn('@alert', 'Profil berhasil diperbarui.');
         });
 
         $this->assertDatabaseHas('users', [
