@@ -25,8 +25,8 @@ class PaymentPaidNotification extends Notification
             'type' => 'payment_paid',
             'title' => 'Pembayaran Berhasil',
             'message' => $isSeller
-                ? "Pesanan #{$this->order->code} telah dibayar oleh pembeli. Silakan segera diproses."
-                : "Pembayaran untuk pesanan #{$this->order->code} telah dikonfirmasi.",
+                ? "Pesanan #{$this->order->order_number} telah dibayar oleh pembeli. Silakan segera diproses."
+                : "Pembayaran untuk pesanan #{$this->order->order_number} telah dikonfirmasi.",
             'url' => route('orders.show', $this->order),
             'dedupe_key' => "order:{$this->order->id}:paid:{$notifiable->id}",
         ];
