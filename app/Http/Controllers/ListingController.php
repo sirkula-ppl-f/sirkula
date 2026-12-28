@@ -13,6 +13,10 @@ use App\Models\HubMembership;
 use App\Models\Listing;
 use App\Models\Material;
 use App\Models\Region;
+use App\Services\ReferencePriceService;
+use App\Support\IndonesianFormat;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -56,7 +60,7 @@ class ListingController extends Controller
         $this->pastikanBisaDiubah($listing);
 
         $daurUlang = $listing->listing_type === 'RECYCLABLE';
-        $upcycle = $request->tipe === ListingType::Upcycle->value;
+        $upcycle = $listing->listing_type === ListingType::Upcycle->value;
 
         $listing->update([
             'title' => $request->judul,
@@ -192,6 +196,35 @@ class ListingController extends Controller
             : 'Listing berhasil dibuat dan sedang menunggu verifikasi Hub.';
 
         return redirect()->route('listings.create')->with('success', $pesanSukses);
+    }
+
+    /**
+     * Harga acuan terbaru (FR-008) untuk material + wilayah yang sedang dipilih di form listing.
+     * Hanya informatif: tidak mengubah harga yang ditetapkan penjual.
+     */
+    public function hargaAcuan(Request $request, ReferencePriceService $service): JsonResponse
+    {
+        $material = Material::query()->active()->find((int) $request->query('material_id'));
+        $wilayah = Region::find((int) $request->query('wilayah_id'));
+
+        $harga = ($material && $wilayah) ? $service->latestFor($material, $wilayah) : null;
+
+        if ($harga === null) {
+            return response()->json([
+                'available' => false,
+                'message' => 'Belum ada harga acuan untuk material dan wilayah ini.',
+            ]);
+        }
+
+        return response()->json([
+            'available' => true,
+            'material' => $material->name,
+            'region' => $harga->region?->name,
+            'price_per_kg' => $harga->price_per_kg,
+            'price_label' => IndonesianFormat::pricePerKg($harga->price_per_kg),
+            'effective_date' => IndonesianFormat::date($harga->effective_date),
+            'source' => $harga->source,
+        ]);
     }
 
     private function simpanFoto(Listing $listing, array $files): void

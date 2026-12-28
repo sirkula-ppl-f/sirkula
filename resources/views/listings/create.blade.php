@@ -181,6 +181,14 @@
                         </div>
                     </div>
 
+                                        <!-- Harga acuan material (FR-008), khusus Material Daur Ulang -->
+                    <div id="info-harga-acuan" data-khusus="RECYCLABLE" data-url="{{ route('listings.reference-price') }}" @if (! $daurUlang) hidden @endif
+                         class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900" aria-live="polite">
+                        <p class="font-bold">Harga acuan material</p>
+                        <p id="harga-acuan-teks" class="mt-0.5">Pilih jenis material dan wilayah untuk melihat harga acuan.</p>
+                        <p class="mt-0.5 text-[11px] text-amber-800">Hanya sebagai pembanding. Harga jual tetap kamu tentukan sendiri.</p>
+                    </div>
+
                     <!-- Wilayah -->
                     <div>
                         <label for="wilayah_id" class="{{ $kelasLabel }}">Wilayah</label>
@@ -273,7 +281,7 @@
 
                 <h3 class="text-sm font-bold text-gray-900">Harga acuan material</h3>
                 <p class="mt-1 text-xs text-gray-500">Harga acuan hanya sebagai pembanding. Harga jual tetap ditentukan oleh penjual.</p>
-                <a href="{{ route('reference-prices.index') }}" class="mt-3 inline-block rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-bold text-brand-700 shadow-sm hover:bg-gray-50">Lihat Harga Acuan</a>
+                <a href="{{ route('reference-prices.index') }}" target="_blank" rel="noopener" class="...">Lihat Harga Acuan</a>
             </aside>
         </div>
     </form>
@@ -436,10 +444,79 @@
                 // Produk Upcycle: Kategori dan Kondisi berdampingan.
                 document.getElementById('blok-kategori-kondisi').classList.toggle('sm:grid-cols-2', tipe === 'UPCYCLE');
 
+                muatHargaAcuan();
                 renderKategori(tipe);
             }
 
             radios.forEach(r => r.addEventListener('change', () => terapkanTipe(r.value)));
+                        // 5. HARGA ACUAN MATERIAL (FR-008): tampil saat material dan wilayah dipilih
+            const infoAcuan = document.getElementById('info-harga-acuan');
+            const teksAcuan = document.getElementById('harga-acuan-teks');
+            const materialSelect = document.getElementById('material_id');
+            const beratInput = document.getElementById('berat_per_lot');
+            let permintaanAcuan = null;
+            let hargaAcuanTerakhir = null;
+
+            function formatRupiah(angka) {
+                return 'Rp' + Math.round(angka).toLocaleString('id-ID');
+            }
+
+            function tampilkanHargaAcuan() {
+                if (!hargaAcuanTerakhir) return;
+
+                const data = hargaAcuanTerakhir;
+                const berat = parseFloat(beratInput.value);
+                let teks = `${data.material} (${data.region}): ${data.price_label}`;
+
+                if (berat > 0) {
+                    teks += ` · setara ${formatRupiah(data.price_per_kg * berat)} per lot ${berat} kg`;
+                }
+
+                teksAcuan.textContent = `${teks}. Berlaku sejak ${data.effective_date} · Sumber: ${data.source}.`;
+            }
+
+            async function muatHargaAcuan() {
+                if (!infoAcuan || infoAcuan.hidden) return;
+
+                hargaAcuanTerakhir = null;
+
+                if (!materialSelect.value || !wilayahSelect.value) {
+                    teksAcuan.textContent = 'Pilih jenis material dan wilayah untuk melihat harga acuan.';
+                    return;
+                }
+
+                permintaanAcuan?.abort();
+                permintaanAcuan = new AbortController();
+                teksAcuan.textContent = 'Memuat harga acuan...';
+
+                try {
+                    const url = new URL(infoAcuan.dataset.url, window.location.origin);
+                    url.searchParams.set('material_id', materialSelect.value);
+                    url.searchParams.set('wilayah_id', wilayahSelect.value);
+
+                    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: permintaanAcuan.signal });
+                    if (!res.ok) throw new Error('gagal');
+
+                    const data = await res.json();
+
+                    if (!data.available) {
+                        teksAcuan.textContent = data.message;
+                        return;
+                    }
+
+                    hargaAcuanTerakhir = data;
+                    tampilkanHargaAcuan();
+                } catch (e) {
+                    if (e.name !== 'AbortError') {
+                        teksAcuan.textContent = 'Harga acuan belum bisa dimuat. Coba lagi nanti.';
+                    }
+                }
+            }
+
+            materialSelect.addEventListener('change', muatHargaAcuan);
+            wilayahSelect.addEventListener('change', muatHargaAcuan);
+            beratInput.addEventListener('input', tampilkanHargaAcuan);
+            muatHargaAcuan();
         });
     </script>
 </x-layouts.app>
