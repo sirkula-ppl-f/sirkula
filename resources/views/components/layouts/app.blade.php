@@ -314,6 +314,14 @@
                         class="w-full max-md:border-t max-md:border-gray-100 max-md:pt-2 md:flex md:w-auto md:flex-1 md:items-center md:justify-between md:gap-x-6"
                     >
                         <ul class="flex flex-col gap-y-1 text-sm font-medium md:flex-row md:flex-wrap md:items-center md:gap-x-4 md:gap-y-2">
+                            <li>
+                                <a
+                                    href="{{ route('guides.public.index') }}"
+                                    class="block rounded-md px-2 py-2 text-gray-700 hover:bg-gray-50 hover:text-brand-700 md:px-1 md:py-0.5 md:hover:bg-transparent"
+                                >
+                                    Panduan
+                                </a>
+                            </li>
                             @auth
                                 @foreach ($links as $link)
                                     @php($isCurrent = request()->routeIs($link['active'] ?? $link['route']))
