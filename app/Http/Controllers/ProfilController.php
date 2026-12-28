@@ -12,15 +12,18 @@ class ProfilController extends Controller
 {
     public function show(User $user): View
     {
-        abort_if($user->status === 'SUSPENDED', 404);
+        abort_unless($user->isActive(), 404);
 
         $user->load('region');
 
-        $approvedHubs = $user->hubs()
-            ->wherePivot('status', 'APPROVED')
-            ->where('hubs.is_active', true)
-            ->orderBy('hubs.name')
-            ->get();
+        $approvedHubs = $user->hubMemberships()
+            ->where('status', 'APPROVED')
+            ->whereHas('hub', fn ($query) => $query->where('status', 'ACTIVE'))
+            ->with('hub')
+            ->get()
+            ->pluck('hub')
+            ->sortBy('name')
+            ->values();
 
         $listings = $user->listings()
             ->purchasable()

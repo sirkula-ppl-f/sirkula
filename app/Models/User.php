@@ -52,6 +52,16 @@ class User extends Authenticatable
     }
 
     /**
+     * Listing milik pengguna.
+     *
+     * @return HasMany<Listing, $this>
+     */
+    public function listings(): HasMany
+    {
+        return $this->hasMany(Listing::class);
+    }
+
+    /**
      * Nilai default model, disamakan dengan default kolom di database.
      *
      * @var array<string, mixed>
