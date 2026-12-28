@@ -17,6 +17,12 @@ class PaymentReconciliationService
     /** Pembayaran yang lebih tua dari ini tidak dicek lagi ke gateway. */
     public const JENDELA_JAM = 24;
 
+    /** Pembayaran yang sudah lebih tua dari ini dicek ulang ke gateway. */
+    public const BATAS_TUNGGU_MENIT = 5;
+
+    /** Pembayaran yang belum selesai lebih dari ini diberi peringatan di log (NFR-006). */
+    public const PERINGATAN_MENIT = 5;
+
     public function __construct(
         private readonly PaymentGateway $gateway,
         private readonly PaymentStatusResolver $resolver,
@@ -25,7 +31,7 @@ class PaymentReconciliationService
     /**
      * @return int jumlah event yang berhasil diproses
      */
-    public function reconcile(int $olderThanMinutes = 15): int
+    public function reconcile(int $olderThanMinutes = self::BATAS_TUNGGU_MENIT): int
     {
         $diproses = $this->ulangiEventTertahan();
 
@@ -50,6 +56,17 @@ class PaymentReconciliationService
                 $this->catatGagal($payment->provider_ref, $e);
             }
         }
+
+        Payment::query()
+            ->where('status', 'PENDING')
+            ->where('created_at', '<=', now()->subMinutes(self::PERINGATAN_MENIT))
+            ->get()
+            ->each(function (Payment $payment) {
+                Log::warning('Pembayaran belum selesai lebih dari batas peringatan', [
+                    'provider_ref' => $payment->provider_ref,
+                    'batas_menit' => self::PERINGATAN_MENIT,
+                ]);
+            });
 
         return $diproses;
     }
