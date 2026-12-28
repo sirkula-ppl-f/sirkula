@@ -15,16 +15,24 @@
             <div class="space-y-4">
                 @foreach ($guides as $guide)
                     <article class="bg-white border border-gray-200 rounded-xl p-6 space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <h2 class="text-lg font-semibold text-gray-900">{{ $guide->title }}</h2>
-                            @if ($guide->placement)
-                                <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-medium">
-                                    {{ $guide->placement }}
-                                </span>
+                        <div>
+                            <h2 class="text-lg font-semibold text-gray-900">
+                                {{ $guide->title }}
+                            </h2>
+
+                            @if ($guide->placements->isNotEmpty())
+                                <div class="flex flex-wrap gap-2 mt-2">
+                                    @foreach ($guide->placements as $placement)
+                                        <span class="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-medium">
+                                            {{ __('guides.placements.'.$placement->placement) }}
+                                        </span>
+                                    @endforeach
+                                </div>
                             @endif
                         </div>
+
                         <div class="text-sm text-gray-700 leading-relaxed">
-                            {!! nl2br(e($guide->content)) !!}
+                            {!! nl2br(e($guide->body)) !!}
                         </div>
                     </article>
                 @endforeach
