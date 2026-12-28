@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\GuideController;
 use App\Http\Controllers\GuideTrackingController;
+use App\Http\Controllers\PublicGuideController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'active', 'role:ADMIN'])
@@ -19,7 +20,7 @@ Route::middleware('throttle:60,1')
     ->prefix('panduan')
     ->name('guides.')
     ->group(function () {
-        Route::get('/', [\App\Http\Controllers\PublicGuideController::class, 'index'])->name('index');
+        Route::get('/', [PublicGuideController::class, 'index'])->name('index');
 
         Route::post('/{guide}/tayang', [GuideTrackingController::class, 'view'])->name('view');
         Route::post('/{guide}/interaksi', [GuideTrackingController::class, 'interact'])->name('interact');
