@@ -73,7 +73,7 @@ class CartService
     public function groupedBySeller(User $user): Collection
     {
         return $user->cartItems()
-            ->with('listing.seller')
+            ->with(['listing.seller', 'listing.images'])
             ->orderBy('id')
             ->get()
             ->groupBy(fn (CartItem $item) => $item->listing->user_id)
