@@ -35,9 +35,9 @@ class AdminMonitoringService
 
     public const PERIOD_THIS_YEAR = 'this_year';
 
-    public const UNKNOWN_REGION_LABEL = 'Wilayah Belum Tercatat';
+    public const UNKNOWN_REGION_LABEL = MonitoringItemAggregator::UNKNOWN_REGION_LABEL;
 
-    public const UNKNOWN_HUB_LABEL = 'Tanpa Hub / Belum Terkait';
+    public const UNKNOWN_HUB_LABEL = MonitoringItemAggregator::UNKNOWN_HUB_LABEL;
 
     /**
      * Daftar opsi filter periode yang didukung.
@@ -194,20 +194,10 @@ class AdminMonitoringService
         $filters = $this->normalizeFilters($rawFilters);
         $byType = $this->aggregateByType($filters);
 
-        $totalItemsQuantity = 0;
-        $totalKnownWeight = 0.0;
-        $totalWithWeight = 0;
-        $totalWithoutWeight = 0;
-
-        foreach ($byType as $typeSummary) {
-            $totalItemsQuantity += $typeSummary['quantity_total'];
-            $totalWithWeight += $typeSummary['items_with_weight_count'];
-            $totalWithoutWeight += $typeSummary['items_without_weight_count'];
-
-            if ($typeSummary['known_weight_kg'] !== null) {
-                $totalKnownWeight += $typeSummary['known_weight_kg'];
-            }
-        }
+        $totalItemsQuantity = array_sum(array_column($byType, 'quantity_total'));
+        $totalWithWeight = array_sum(array_column($byType, 'items_with_weight_count'));
+        $totalWithoutWeight = array_sum(array_column($byType, 'items_without_weight_count'));
+        $totalKnownWeight = array_sum(array_column($byType, 'known_weight_kg'));
 
         $orderTotals = $this->summarizePaidOrders($filters);
 
@@ -285,27 +275,21 @@ class AdminMonitoringService
     protected function summarizePaidOrders(array $filters): array
     {
         if ($filters['region_id'] === null && $filters['hub_id'] === null) {
+            // Tanpa filter lokasi, pesanan tanpa item tetap masuk total platform.
             $query = Order::query()->where('orders.status', Order::STATUS_PAID);
             $this->applyPeriodFilter($query, $filters['period'], 'orders');
-
-            $row = $query
-                ->selectRaw('COUNT(*) as total_paid_orders, COALESCE(SUM(total), 0) as total_amount')
-                ->first();
-
-            return [
-                'total_paid_orders' => (int) ($row->total_paid_orders ?? 0),
-                'total_amount' => (int) ($row->total_amount ?? 0),
-            ];
+            $query->selectRaw('COUNT(*) as total_paid_orders, COALESCE(SUM(total), 0) as total_amount');
+        } else {
+            $query = $this->basePaidOrderItemsQuery($filters)
+                ->selectRaw('COUNT(DISTINCT order_items.order_id) as total_paid_orders')
+                ->selectRaw('COALESCE(SUM(order_items.subtotal), 0) as total_amount');
         }
 
-        $row = $this->basePaidOrderItemsQuery($filters)
-            ->selectRaw('COUNT(DISTINCT order_items.order_id) as total_paid_orders')
-            ->selectRaw('COALESCE(SUM(order_items.subtotal), 0) as total_amount')
-            ->first();
+        $row = $query->firstOrFail();
 
         return [
-            'total_paid_orders' => (int) ($row->total_paid_orders ?? 0),
-            'total_amount' => (int) ($row->total_amount ?? 0),
+            'total_paid_orders' => (int) $row->total_paid_orders,
+            'total_amount' => (int) $row->total_amount,
         ];
     }
 
@@ -326,38 +310,7 @@ class AdminMonitoringService
      */
     public function aggregateByType(array $filters): array
     {
-        $rows = $this->basePaidOrderItemsQuery($filters)
-            ->selectRaw('order_items.type_snapshot as type_snapshot')
-            ->selectRaw('COUNT(DISTINCT order_items.order_id) as orders_count')
-            ->selectRaw('COALESCE(SUM(order_items.quantity), 0) as quantity_total')
-            ->selectRaw('COALESCE(SUM(order_items.subtotal), 0) as subtotal_amount')
-            ->selectRaw('SUM(CASE WHEN order_items.weight_per_unit_snapshot IS NOT NULL THEN order_items.quantity * order_items.weight_per_unit_snapshot ELSE 0 END) as known_weight_sum')
-            ->selectRaw('SUM(CASE WHEN order_items.weight_per_unit_snapshot IS NOT NULL THEN 1 ELSE 0 END) as with_weight_count')
-            ->selectRaw('SUM(CASE WHEN order_items.weight_per_unit_snapshot IS NULL THEN 1 ELSE 0 END) as without_weight_count')
-            ->groupBy('order_items.type_snapshot')
-            ->get()
-            ->keyBy(fn (object $row) => (string) $row->type_snapshot);
-
-        $byType = [];
-
-        foreach (ListingType::cases() as $listingType) {
-            $row = $rows->get($listingType->value);
-            $withWeight = (int) ($row->with_weight_count ?? 0);
-            $withoutWeight = (int) ($row->without_weight_count ?? 0);
-
-            $byType[$listingType->value] = [
-                'type' => $listingType,
-                'label' => $listingType->label(),
-                'orders_count' => (int) ($row->orders_count ?? 0),
-                'quantity_total' => (int) ($row->quantity_total ?? 0),
-                'subtotal_amount' => (int) ($row->subtotal_amount ?? 0),
-                'known_weight_kg' => $withWeight > 0 ? round((float) $row->known_weight_sum, 2) : null,
-                'items_with_weight_count' => $withWeight,
-                'items_without_weight_count' => $withoutWeight,
-            ];
-        }
-
-        return $byType;
+        return $this->itemAggregator($filters)->byType();
     }
 
     /**
@@ -406,7 +359,7 @@ class AdminMonitoringService
      */
     public function aggregateByRegion(array $filters): array
     {
-        return $this->regionalTotals($filters, includeHub: false);
+        return $this->itemAggregator($filters)->byRegion(includeHub: false);
     }
 
     /**
@@ -428,56 +381,12 @@ class AdminMonitoringService
      */
     public function aggregateByRegionAndHub(array $filters): array
     {
-        return $this->regionalTotals($filters, includeHub: true);
+        return $this->itemAggregator($filters)->byRegion(includeHub: true);
     }
 
-    private function regionalTotals(array $filters, bool $includeHub): array
+    private function itemAggregator(array $filters): MonitoringItemAggregator
     {
-        $effectiveRegionExpr = $this->effectiveRegionIdExpression();
-
-        $query = $this->basePaidOrderItemsQuery($filters)
-            ->leftJoin('regions as effective_regions', 'effective_regions.id', '=', DB::raw($effectiveRegionExpr))
-            ->selectRaw("{$effectiveRegionExpr} as resolved_region_id")
-            ->selectRaw('effective_regions.name as region_name')
-            ->selectRaw('COUNT(DISTINCT order_items.order_id) as orders_count')
-            ->selectRaw('COALESCE(SUM(order_items.quantity), 0) as quantity_total')
-            ->selectRaw('COALESCE(SUM(order_items.subtotal), 0) as subtotal_amount')
-            ->selectRaw('SUM(CASE WHEN order_items.weight_per_unit_snapshot IS NOT NULL THEN order_items.quantity * order_items.weight_per_unit_snapshot ELSE 0 END) as known_weight_sum')
-            ->selectRaw('SUM(CASE WHEN order_items.weight_per_unit_snapshot IS NOT NULL THEN 1 ELSE 0 END) as with_weight_count')
-            ->selectRaw('SUM(CASE WHEN order_items.weight_per_unit_snapshot IS NULL THEN 1 ELSE 0 END) as without_weight_count')
-            ->groupByRaw("{$effectiveRegionExpr}, effective_regions.name")
-            ->orderByDesc('orders_count')
-            ->orderByDesc('subtotal_amount')
-            ->orderBy('effective_regions.name');
-
-        if ($includeHub) {
-            $query->selectRaw('hubs.id as resolved_hub_id, hubs.name as hub_name')
-                ->groupBy('hubs.id', 'hubs.name')
-                ->orderBy('hubs.name');
-        }
-
-        $result = [];
-        foreach ($query->get() as $row) {
-            $hub = $includeHub ? [
-                'hub_id' => $row->resolved_hub_id !== null ? (int) $row->resolved_hub_id : null,
-                'hub_name' => $row->hub_name !== null ? (string) $row->hub_name : self::UNKNOWN_HUB_LABEL,
-            ] : [];
-            $withWeight = (int) ($row->with_weight_count ?? 0);
-
-            $result[] = [
-                'region_id' => $row->resolved_region_id !== null ? (int) $row->resolved_region_id : null,
-                'region_name' => $row->region_name !== null ? (string) $row->region_name : self::UNKNOWN_REGION_LABEL,
-                ...$hub,
-                'orders_count' => (int) ($row->orders_count ?? 0),
-                'quantity_total' => (int) ($row->quantity_total ?? 0),
-                'subtotal_amount' => (int) ($row->subtotal_amount ?? 0),
-                'known_weight_kg' => $withWeight > 0 ? round((float) $row->known_weight_sum, 2) : null,
-                'items_with_weight_count' => $withWeight,
-                'items_without_weight_count' => (int) ($row->without_weight_count ?? 0),
-            ];
-        }
-
-        return $result;
+        return new MonitoringItemAggregator($this->basePaidOrderItemsQuery($filters));
     }
 
     /**
@@ -529,7 +438,7 @@ class AdminMonitoringService
         if ($filters['region_id'] !== null) {
             $regionIds = $this->matchingRegionIds($filters['region_id']);
             $placeholders = implode(', ', array_fill(0, count($regionIds), '?'));
-            $query->whereRaw($this->effectiveRegionIdExpression()." IN ({$placeholders})", $regionIds);
+            $query->whereRaw(MonitoringItemAggregator::REGION_EXPRESSION." IN ({$placeholders})", $regionIds);
         }
 
         if ($filters['hub_id'] !== null) {
@@ -568,14 +477,6 @@ class AdminMonitoringService
             ->all();
 
         return array_values(array_unique([$regionId, ...$childIds]));
-    }
-
-    /**
-     * Ekspresi SQL resolusi wilayah transaksi: wilayah listing -> wilayah hub -> wilayah penjual.
-     */
-    protected function effectiveRegionIdExpression(): string
-    {
-        return 'COALESCE(listings.region_id, hubs.region_id, sellers.region_id)';
     }
 
     /**
