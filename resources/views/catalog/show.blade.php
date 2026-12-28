@@ -264,7 +264,7 @@
                         @endauth
                     </div>
 
-                                        {{-- Informasi Penjual --}}
+                    {{-- Informasi Penjual --}}
                     <div class="mt-5 rounded-xl border border-gray-200 bg-gray-50/60 p-4 text-sm">
                         <p class="text-xs text-gray-500">Penjual</p>
                         @if ($listing->seller)
@@ -289,7 +289,7 @@
                             </a>
                         @endif
 
-                         @if ($listing->hub)
+                        @if ($listing->hub)
                             <p class="mt-1 text-xs text-gray-600">
                                 Terdaftar di {{ $listing->hub->name }} · Listing disetujui pengelola hub
                             </p>
