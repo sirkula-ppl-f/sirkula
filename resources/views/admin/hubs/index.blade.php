@@ -94,14 +94,14 @@
                                             {{ __('hub.index.detail_button', [], 'id') }}
                                         </a>
 
-                                        <a
-                                            href="{{ route('admin.hubs.edit', $hub) }}"
-                                            class="text-amber-600 hover:underline"
-                                        >
-                                            {{ __('hub.index.edit_button', [], 'id') }}
-                                        </a>
-
                                         @if ($hub->status === 'ACTIVE')
+                                            <a
+                                                href="{{ route('admin.hubs.edit', $hub) }}"
+                                                class="text-amber-600 hover:underline"
+                                            >
+                                                {{ __('hub.index.edit_button', [], 'id') }}
+                                            </a>
+
                                             <form
                                                 method="POST"
                                                 action="{{ route('admin.hubs.archive', $hub) }}"

@@ -7,12 +7,19 @@ use App\Models\Hub;
 use App\Models\HubManager;
 use App\Models\HubMembership;
 use App\Models\User;
+use App\Notifications\HubMembershipApprovedNotification;
+use App\Notifications\HubMembershipRejectedNotification;
+use App\Support\NotificationSender;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class HubMembershipService
 {
+    /**
+     * Warga bebas memilih Hub aktif mana pun tanpa dikunci ke wilayah profil (FR-006).
+     */
     public function request(User $user, Hub $hub): HubMembership
     {
         return DB::transaction(function () use ($user, $hub) {
@@ -22,12 +29,6 @@ class HubMembershipService
             if ($lockedHub->status !== 'ACTIVE') {
                 throw ValidationException::withMessages([
                     'hub' => __('hub-membership.validation.inactive_hub', [], 'id'),
-                ]);
-            }
-
-            if ($lockedUser->region_id === null || $lockedUser->region_id !== $lockedHub->region_id) {
-                throw ValidationException::withMessages([
-                    'hub' => __('hub-membership.validation.region_mismatch', [], 'id'),
                 ]);
             }
 
@@ -120,12 +121,23 @@ class HubMembershipService
                 ]);
             }
 
+            $trimmedReason = filled($reason) ? trim((string) $reason) : null;
+
             $lockedMembership->update([
                 'status' => $decision,
                 'reviewed_by' => $manager->id,
                 'reviewed_at' => now(),
-                'review_reason' => $decision === HubMembershipStatus::Rejected ? trim((string) $reason) : null,
+                'review_reason' => $trimmedReason,
             ]);
+
+            $dedupeSuffix = (string) Str::uuid();
+
+            NotificationSender::send(
+                $lockedMembership->user,
+                $decision === HubMembershipStatus::Approved
+                    ? new HubMembershipApprovedNotification($lockedHub, $trimmedReason, $dedupeSuffix)
+                    : new HubMembershipRejectedNotification($lockedHub, $trimmedReason, $dedupeSuffix),
+            );
 
             return $lockedMembership->refresh();
         });

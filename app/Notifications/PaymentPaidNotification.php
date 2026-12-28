@@ -19,12 +19,16 @@ class PaymentPaidNotification extends Notification
 
     public function toArray(object $notifiable): array
     {
+        $isSeller = $notifiable->id === $this->order->seller_id;
+
         return [
             'type' => 'payment_paid',
-            'dedupe_key' => "payment_paid:{$this->order->id}",
-            'title' => 'Pembayaran lunas',
-            'message' => "Pesanan {$this->order->order_number} telah dibayar.",
-            'url' => route('notifications.index'),
+            'title' => 'Pembayaran Berhasil',
+            'message' => $isSeller
+                ? "Pesanan #{$this->order->order_number} telah dibayar oleh pembeli. Silakan segera diproses."
+                : "Pembayaran untuk pesanan #{$this->order->order_number} telah dikonfirmasi.",
+            'url' => route('orders.show', $this->order),
+            'dedupe_key' => "order:{$this->order->id}:paid:{$notifiable->id}",
         ];
     }
 }

@@ -8,7 +8,7 @@ import { initPaymentCountdown } from './payment-countdown';
 
 initNavbar();
 initCatalogFilter();
-initPaymentCountdown();
 initForms();
+initPaymentCountdown();
 initConfirmDialogs();
 initAdminUsers();
