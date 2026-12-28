@@ -108,7 +108,7 @@ class PaymentStatusResolver
                 'Pembayaran berhasil dikonfirmasi.'
             );
 
-            // Kirim notifikasi ke Pembeli
+            // Kirim notifikasi pembayaran berhasil ke pembeli.
             if ($order->buyer) {
                 NotificationSender::send(
                     $order->buyer,
@@ -116,7 +116,7 @@ class PaymentStatusResolver
                 );
             }
 
-            // Kirim notifikasi ke Penjual
+            // Kirim notifikasi pembayaran berhasil ke penjual.
             if ($order->seller) {
                 NotificationSender::send(
                     $order->seller,
@@ -143,7 +143,10 @@ class PaymentStatusResolver
             'Pembayaran terlambat atau tidak sesuai kondisi pesanan; perlu ditinjau.'
         );
 
-        NotificationSender::send($order->buyer, new PaymentPendingNotification($order));
+        NotificationSender::send(
+            $order->buyer,
+            new PaymentPendingNotification($order)
+        );
 
         $this->finish($event, PaymentEvent::STATUS_PROCESSED, 'Pembayaran terlambat; pesanan perlu ditinjau.', $payment);
     }
