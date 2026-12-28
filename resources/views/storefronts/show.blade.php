@@ -12,7 +12,7 @@
                 @endif
 
                 <p class="mt-1 text-xs text-gray-500">
-                    sirkula.id/etalase/<span class="font-medium text-brand-700">{{ $storefront->slug }}</span>
+                    url('/etalase')/<span class="font-medium text-brand-700">{{ $storefront->slug }}</span>
                     @if ($storefront->region)
                         <span class="mx-1.5">&middot;</span>
                         <span>{{ $storefront->region->name }}</span>
