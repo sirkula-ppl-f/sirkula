@@ -13,6 +13,7 @@
     if ($user) {
         $links[] = ['label' => 'Beranda', 'route' => 'dashboard'];
         $links[] = ['label' => 'Katalog', 'route' => 'catalog.index', 'active' => 'catalog.*', 'dusk' => 'nav-catalog'];
+        $links[] = ['label' => 'Panduan', 'route' => 'guides.index', 'active' => 'guides.*', 'dusk' => 'nav-guides-public'];
         $links[] = ['label' => __('hub.directory.nav', [], 'id'), 'route' => 'hubs.index', 'active' => 'hubs.*', 'dusk' => 'nav-hubs-directory'];
 
         if (! $isAdmin) {
@@ -355,16 +356,16 @@
                                 </li>
                                 <li>
                                     <a
-                                        href="{{ route('reference-prices.index') }}"
+                                        href="{{ route('guides.index') }}"
                                         @class([
                                             'block rounded-md px-2 py-2 md:px-1 md:py-0.5',
-                                            'bg-brand-50 text-brand-700 md:bg-transparent md:underline md:underline-offset-4' => request()->routeIs('reference-prices.*'),
-                                            'text-gray-700 hover:bg-gray-50 hover:text-brand-700 md:hover:bg-transparent' => ! request()->routeIs('reference-prices.*'),
+                                            'bg-brand-50 text-brand-700 md:bg-transparent md:underline md:underline-offset-4' => request()->routeIs('guides.*'),
+                                            'text-gray-700 hover:bg-gray-50 hover:text-brand-700 md:hover:bg-transparent' => ! request()->routeIs('guides.*'),
                                         ])
-                                        @if (request()->routeIs('reference-prices.*')) aria-current="page" @endif
-                                        dusk="nav-reference-prices"
+                                        @if (request()->routeIs('guides.*')) aria-current="page" @endif
+                                        dusk="nav-guides-public"
                                     >
-                                        {{ __('reference-prices.nav.public') }}
+                                        Panduan
                                     </a>
                                 </li>
                                 <li>
