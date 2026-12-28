@@ -18,6 +18,12 @@
                     @endphp
                     <li class="flex flex-wrap items-start justify-between gap-4 py-4" dusk="cart-item">
                         <div class="min-w-0 flex-1">
+                            @php
+                                $foto = $listing->images->firstWhere('is_primary', true) ?? $listing->images->first();
+                            @endphp
+                            @if ($foto)
+                                <img src="{{ \Illuminate\Support\Facades\Storage::url($foto->path_foto) }}" alt="Foto {{ $listing->title }}" class="mb-2 h-16 w-16 rounded-md object-cover" dusk="cart-photo-{{ $item->id }}">
+                            @endif
                             <p class="font-medium">{{ $listing->title }}</p>
                             <p class="text-sm text-gray-600">
                                 Rp{{ number_format($listing->price, 0, ',', '.') }} / {{ $listing->sale_unit === 'LOT' ? 'lot' : 'item' }}
