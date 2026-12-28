@@ -65,6 +65,22 @@ class AdminMonitoringServiceTest extends TestCase
         $this->assertSame(1, $data['by_type'][ListingType::Recyclable->value]['orders_count']);
     }
 
+    public function test_grafik_menghitung_pesanan_tanpa_item_hanya_saat_tanpa_filter_wilayah(): void
+    {
+        $region = Region::create(['name' => 'Jawa Barat', 'code' => '32']);
+        $paidAt = CarbonImmutable::now(AdminMonitoringService::TIMEZONE)->startOfMonth()->utc();
+        Order::factory()->paid($paidAt)->create(['total' => 25_000]);
+
+        $all = $this->service->monthlySeries($this->service->normalizeFilters(), 1);
+        $filtered = $this->service->monthlySeries($this->service->normalizeFilters(['region_id' => $region->id]), 1);
+
+        $this->assertSame(1, $all[0]['orders_count']);
+        $this->assertSame(25_000, $all[0]['total_amount']);
+        $this->assertNull($all[0]['known_weight_kg']);
+        $this->assertSame(0, $filtered[0]['orders_count']);
+        $this->assertSame(0, $filtered[0]['total_amount']);
+    }
+
     public function test_satu_pesanan_dengan_banyak_item_tidak_dihitung_ganda(): void
     {
         $region = Region::create(['name' => 'Jawa Barat', 'code' => '32']);
