@@ -3,7 +3,6 @@
         {{-- Header Profil Publik --}}
         <div class="bg-white rounded-xl border border-gray-200 p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-bold text-gray-900">{{ $user->name }}</h1>
                 <p class="text-sm text-gray-600 mt-1">
                     Wilayah: {{ $user->region?->name ?? 'Belum ditentukan' }}
                 </p>
