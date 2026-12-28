@@ -10,11 +10,13 @@ use Illuminate\View\View;
 
 class ProfilController extends Controller
 {
-    public function show(User $user): View
-    {
-        abort_unless($user->isActive(), 404);
+   public function show(?User $user = null): View
+{
+    $user ??= auth()->user();
 
-        $user->load('region');
+    abort_unless($user->isActive(), 404);
+
+    $user->load('region');
 
         $approvedHubs = $user->hubMemberships()
             ->where('status', 'APPROVED')
