@@ -22,7 +22,7 @@ class ProfilTest extends DuskTestCase
                 ->visit('/dashboard')
                 ->click('@nav-profil')
                 ->waitForLocation('/profil')
-                ->visit('/profil/edit')
+                ->click('@edit-profile-button')
                 ->waitForLocation('/profil/edit')
                 ->type('@name-input', 'Putri Tania')
                 ->select('@region-input', (string) $region->id)
