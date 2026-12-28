@@ -2,8 +2,8 @@
 
 namespace Tests\Browser;
 
-use App\Models\User;
 use App\Models\Listing;
+use App\Models\User;
 use App\Notifications\ListingApprovedNotification;
 use App\Support\NotificationSender;
 use Laravel\Dusk\Browser;

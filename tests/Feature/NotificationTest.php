@@ -2,20 +2,19 @@
 
 namespace Tests\Feature;
 
-use App\Models\Order;
-use Tests\Support\InteractsWithMidtrans;
 use App\Models\Listing;
 use App\Models\User;
 use App\Notifications\ListingApprovedNotification;
 use App\Support\NotificationSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Notification;
+use Tests\Support\InteractsWithMidtrans;
 use Tests\TestCase;
 
 class NotificationTest extends TestCase
 {
-    use RefreshDatabase;
     use InteractsWithMidtrans;
+    use RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -175,45 +174,45 @@ class NotificationTest extends TestCase
     }
 
     public function test_pembayaran_berhasil_mengirim_notifikasi_ke_pembeli_dan_penjual(): void
-{
-    $order = $this->orderDenganPayment();
+    {
+        $order = $this->orderDenganPayment();
 
-    $payload = $this->notification($order);
+        $payload = $this->notification($order);
 
-    $this->postJson(route('payments.webhook'), $payload)
-        ->assertOk()
-        ->assertJson(['status' => 'accepted']);
+        $this->postJson(route('payments.webhook'), $payload)
+            ->assertOk()
+            ->assertJson(['status' => 'accepted']);
 
-    $this->assertSame(
-        1,
-        $order->buyer->notifications()
-            ->where('data->type', 'payment_paid')
-            ->count()
-    );
+        $this->assertSame(
+            1,
+            $order->buyer->notifications()
+                ->where('data->type', 'payment_paid')
+                ->count()
+        );
 
-    $this->assertSame(
-        1,
-        $order->seller->notifications()
-            ->where('data->type', 'payment_paid')
-            ->count()
-    );
+        $this->assertSame(
+            1,
+            $order->seller->notifications()
+                ->where('data->type', 'payment_paid')
+                ->count()
+        );
 
-    $this->postJson(route('payments.webhook'), $payload)
-        ->assertOk()
-        ->assertJson(['status' => 'duplicate']);
+        $this->postJson(route('payments.webhook'), $payload)
+            ->assertOk()
+            ->assertJson(['status' => 'duplicate']);
 
-    $this->assertSame(
-        1,
-        $order->buyer->notifications()
-            ->where('data->type', 'payment_paid')
-            ->count()
-    );
+        $this->assertSame(
+            1,
+            $order->buyer->notifications()
+                ->where('data->type', 'payment_paid')
+                ->count()
+        );
 
-    $this->assertSame(
-        1,
-        $order->seller->notifications()
-            ->where('data->type', 'payment_paid')
-            ->count()
-    );
-}
+        $this->assertSame(
+            1,
+            $order->seller->notifications()
+                ->where('data->type', 'payment_paid')
+                ->count()
+        );
+    }
 }
