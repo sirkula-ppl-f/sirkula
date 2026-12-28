@@ -160,9 +160,8 @@ class ListingModerationService
     }
 
     /**
-     * Satu baris audit_logs (FR-021), belum disimpan: hasil SUCCESS dengan alasan dari admin. Kolom request ID
-     * belum ada di audit_logs (PBI-19), jadi request ID hanya tersimpan di listing_moderations untuk aksi
-     * yang berhasil.
+     * Satu baris audit_logs (FR-021), belum disimpan: hasil SUCCESS dengan alasan dari admin
+     * beserta request_id yang sama dengan listing_moderations (termasuk bila hasilnya REJECTED).
      */
     private function auditEntry(ModerationContext $context, ListingModerationAction $action, int $listingId): AuditLog
     {
@@ -174,6 +173,7 @@ class ListingModerationService
             'entity_type' => Listing::class,
             'entity_id' => $listingId,
             'result' => self::AUDIT_SUCCESS,
+            'request_id' => $context->requestId,
             'reason' => $context->reason,
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent(),

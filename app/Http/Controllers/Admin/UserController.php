@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\Concerns\ListsMasterData;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Support\RequestId;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -78,7 +79,10 @@ class UserController extends Controller
 
         // 2. Guard: Admin tidak boleh men-suspend dirinya sendiri
         if ($user->id === $request->user()->id) {
-            return back()->with('error', 'Anda tidak dapat menangguhkan akun Anda sendiri.');
+            $reason = 'Anda tidak dapat menangguhkan akun Anda sendiri.';
+            $this->recordAudit($request, 'USER_SUSPENDED', $user->id, AuditLog::RESULT_REJECTED, $reason);
+
+            return back()->with('error', $reason);
         }
 
         // 3. Guard & eksekusi atomik dengan lock untuk mencegah race condition (FR-004, FR-021)
@@ -113,22 +117,14 @@ class UserController extends Controller
             $lockedTarget->revokeAllSessions();
 
             // Catat ke audit log (FR-021)
-            AuditLog::create([
-                'user_id' => $request->user()->id,
-                'action' => 'USER_SUSPENDED',
-                'entity_type' => User::class,
-                'entity_id' => $lockedTarget->id,
-                'result' => 'SUCCESS',
-                'reason' => $validated['reason'],
-                'ip_address' => $request->ip(),
-                'user_agent' => $request->userAgent(),
-                'created_at' => now(),
-            ]);
+            $this->recordAudit($request, 'USER_SUSPENDED', $lockedTarget->id, AuditLog::RESULT_SUCCESS, $validated['reason']);
 
             return null;
         });
 
         if ($error !== null) {
+            $this->recordAudit($request, 'USER_SUSPENDED', $user->id, AuditLog::RESULT_REJECTED, $error);
+
             return back()->with('error', $error);
         }
 
@@ -165,25 +161,36 @@ class UserController extends Controller
             $lockedTarget->forceFill(['status' => UserStatus::Active])->save();
 
             // Catat pengaktifan ke audit log (FR-021)
-            AuditLog::create([
-                'user_id' => $request->user()->id,
-                'action' => 'USER_ACTIVATED',
-                'entity_type' => User::class,
-                'entity_id' => $lockedTarget->id,
-                'result' => 'SUCCESS',
-                'reason' => $validated['reason'],
-                'ip_address' => $request->ip(),
-                'user_agent' => $request->userAgent(),
-                'created_at' => now(),
-            ]);
+            $this->recordAudit($request, 'USER_ACTIVATED', $lockedTarget->id, AuditLog::RESULT_SUCCESS, $validated['reason']);
 
             return null;
         });
 
         if ($error !== null) {
+            $this->recordAudit($request, 'USER_ACTIVATED', $user->id, AuditLog::RESULT_REJECTED, $error);
+
             return back()->with('error', $error);
         }
 
         return back()->with('success', "Akun pengguna {$user->name} berhasil diaktifkan kembali.");
+    }
+
+    /**
+     * Mencatat aksi sensitif pengelolaan akun ke tabel audit_logs beserta request_id (FR-021).
+     */
+    private function recordAudit(Request $request, string $action, int $targetUserId, string $result, string $reason): void
+    {
+        AuditLog::create([
+            'user_id' => $request->user()->id,
+            'action' => $action,
+            'entity_type' => User::class,
+            'entity_id' => $targetUserId,
+            'result' => $result,
+            'request_id' => RequestId::for($request),
+            'reason' => $reason,
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'created_at' => now(),
+        ]);
     }
 }
