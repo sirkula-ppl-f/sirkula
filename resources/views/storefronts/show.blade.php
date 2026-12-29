@@ -58,7 +58,7 @@
                         <div class="aspect-4/3 w-full overflow-hidden bg-gray-100">
                             @if ($primaryImage)
                                 <img
-                                    src="{{ Storage::url($primaryImage->path_foto) }}"
+                                    src="{{ $primaryImage->url }}"
                                     alt="{{ $listing->title }}"
                                     class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                                 >

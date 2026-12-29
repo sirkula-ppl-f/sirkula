@@ -91,6 +91,7 @@ class CatalogDemoSeeder extends Seeder
                 ]
             );
         }
+        CatalogDemoPhotos::attachMissing();
     }
 
     /** Kategori aktif untuk tipe listing, dicocokkan lewat slug; cadangan: kategori pertama yang berlaku. */

@@ -227,7 +227,7 @@
                             <div class="mb-3 flex flex-wrap gap-3">
                                 @foreach ($listing->images as $img)
                                     <div class="h-20 w-20 overflow-hidden rounded-lg border border-gray-200">
-                                        <img src="{{ Storage::url($img->path_foto) }}" alt="" class="h-full w-full object-cover">
+                                        <img src="{{ $img->url }}" alt="" class="h-full w-full object-cover">
                                     </div>
                                 @endforeach
                             </div>

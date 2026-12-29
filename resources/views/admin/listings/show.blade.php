@@ -50,7 +50,7 @@
                     <div class="sm:w-40 sm:shrink-0">
                         @if ($primaryImage)
                             <img
-                                src="{{ Storage::url($primaryImage->path_foto) }}"
+                                src="{{ $primaryImage->url }}"
                                 alt="{{ __('listing-moderation.admin.show.photo_alt', ['title' => $title]) }}"
                                 class="aspect-4/3 w-full rounded-lg object-cover ring-1 ring-gray-200"
                                 dusk="listing-photo"
