@@ -1,4 +1,4 @@
-<x-layouts.app title="Edit Profil Publik">
+<x-layouts.app pageTitle="Edit Profil Publik">
     <div class="max-w-7xl w-full mx-auto px-6 lg:px-12 pt-8 pb-16">
 
         <!-- Back Navigation Link -->
@@ -87,33 +87,26 @@
                             Wilayah
                         </label>
 
-                        <div class="relative">
-                            <select
-                                class="w-full appearance-none rounded-xl border {{ $errors->has('region_id') ? 'border-red-500' : 'border-gray-300' }} px-4 py-3 text-base text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent transition pr-10 cursor-pointer"
-                                id="wilayah"
-                                name="region_id"
-                                required
-                                dusk="region-input"
-                                aria-invalid="{{ $errors->has('region_id') ? 'true' : 'false' }}"
-                                @error('region_id') aria-describedby="region-error" @enderror
-                            >
-                                <option value="">Pilih Wilayah</option>
+                        <select
+                            class="w-full rounded-xl border {{ $errors->has('region_id') ? 'border-red-500' : 'border-gray-300' }} px-4 py-3 text-base text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent transition cursor-pointer"
+                            id="wilayah"
+                            name="region_id"
+                            required
+                            dusk="region-input"
+                            aria-invalid="{{ $errors->has('region_id') ? 'true' : 'false' }}"
+                            @error('region_id') aria-describedby="region-error" @enderror
+                        >
+                            <option value="">Pilih Wilayah</option>
 
-                                @foreach ($regions as $region)
-                                    <option
-                                        value="{{ $region->id }}"
-                                        {{ old('region_id', $user->region_id ?? '') == $region->id ? 'selected' : '' }}
-                                    >
-                                        {{ $region->name }}
-                                    </option>
-                                @endforeach
-                            </select>
-
-                            <!-- Dropdown Arrow Indicator -->
-                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-500 text-xs">
-                                ▾
-                            </div>
-                        </div>
+                            @foreach ($regions as $region)
+                                <option
+                                    value="{{ $region->id }}"
+                                    {{ old('region_id', $user->region_id ?? '') == $region->id ? 'selected' : '' }}
+                                >
+                                    {{ $region->name }}
+                                </option>
+                            @endforeach
+                        </select>
 
                         <p class="text-xs text-gray-500 mt-1.5 font-normal">
                             Dipilih dari data master wilayah

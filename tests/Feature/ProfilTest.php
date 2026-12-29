@@ -30,6 +30,9 @@ class ProfilTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertViewIs('profil.edit');
+        $response->assertSee('<title>Edit Profil Publik · Sirkula</title>', false);
+        $this->assertSame(1, substr_count($response->getContent(), '<h1'));
+        $response->assertDontSee('▾');
     }
 
     public function test_user_can_update_name_and_region(): void
