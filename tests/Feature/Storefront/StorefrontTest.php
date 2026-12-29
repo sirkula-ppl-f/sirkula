@@ -220,6 +220,7 @@ class StorefrontTest extends TestCase
 
         $this->get(route('storefront.show', 'kriya-lembang'))
             ->assertOk()
+            ->assertSee('<title>Kriya Lembang · Sirkula</title>', false)
             ->assertSee('Kriya Lembang')
             ->assertSee('Tas Tayang')
             ->assertSee(route('catalog.show', $tayang->id), false)

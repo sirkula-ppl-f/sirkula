@@ -1,4 +1,4 @@
-<x-layouts.app>
+<x-layouts.app :pageTitle="$storefront->name">
     <!-- HEADER PROFIL ETALASE -->
     <div class="mb-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
