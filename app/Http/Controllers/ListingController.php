@@ -10,15 +10,18 @@ use App\Http\Requests\StoreListingRequest;
 use App\Http\Requests\UpdateListingRequest;
 use App\Models\Category;
 use App\Models\Hub;
+use App\Models\HubManager;
 use App\Models\HubMembership;
 use App\Models\Listing;
 use App\Models\Material;
 use App\Models\Region;
+use App\Notifications\ListingSubmittedForReviewNotification;
 use App\Rules\ActiveCategoryForType;
 use App\Rules\ActiveMaterial;
 use App\Services\ListingPhotoService;
 use App\Services\ReferencePriceService;
 use App\Support\IndonesianFormat;
+use App\Support\NotificationSender;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,6 +29,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\MessageBag;
+use Illuminate\Support\Str;
 use Throwable;
 
 class ListingController extends Controller
@@ -135,6 +139,10 @@ class ListingController extends Controller
 
         Storage::disk('public')->delete($fotoLama);
 
+        if ($listing->fresh()->review_status === 'PENDING_REVIEW') {
+            $this->beritahuPengelolaHub($listing);
+        }
+
         return redirect()->route('listings.index')->with('status', 'Listing diperbarui.');
     }
 
@@ -166,6 +174,7 @@ class ListingController extends Controller
         }
 
         $listing->update(['review_status' => 'PENDING_REVIEW']);
+        $this->beritahuPengelolaHub($listing);
 
         return redirect()->route('listings.index')->with('status', 'Listing diajukan ke Hub.');
     }
@@ -318,11 +327,14 @@ class ListingController extends Controller
         $fotoBaru = $photoService->olahFoto($request->file('fotos', []));
         $fotoDitulis = [];
 
+        $listing = null;
+
         try {
             DB::transaction(function () use (
                 $request,
                 $fotoBaru,
                 &$fotoDitulis,
+                &$listing,
                 $photoService
             ) {
                 $listing = Listing::create($this->dataListing($request));
@@ -335,11 +347,39 @@ class ListingController extends Controller
             throw $e;
         }
 
+        if ($statusListing === 'PENDING_REVIEW' && $listing !== null) {
+            $this->beritahuPengelolaHub($listing);
+        }
+
         $pesanSukses = $statusListing === 'DRAFT'
             ? 'Listing berhasil disimpan sebagai draf.'
             : 'Listing berhasil dibuat dan sedang menunggu verifikasi Hub.';
 
         return redirect()->route('listings.index')->with('status', $pesanSukses);
+    }
+
+    private function beritahuPengelolaHub(Listing $listing): void
+    {
+        if ($listing->hub_id === null) {
+            return;
+        }
+
+        $dedupeSuffix = (string) Str::uuid();
+        $managers = HubManager::query()
+            ->active()
+            ->where('hub_id', $listing->hub_id)
+            ->where('user_id', '!=', $listing->user_id)
+            ->with('user')
+            ->get();
+
+        foreach ($managers as $assignment) {
+            if ($assignment->user !== null) {
+                NotificationSender::send(
+                    $assignment->user,
+                    new ListingSubmittedForReviewNotification($listing, $dedupeSuffix),
+                );
+            }
+        }
     }
 
     /**

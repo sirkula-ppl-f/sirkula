@@ -1,4 +1,4 @@
-<x-layouts.app title="Notifikasi">
+<x-layouts.app pageTitle="Notifikasi">
     <div class="max-w-7xl w-full mx-auto px-6 lg:px-12 pt-8 pb-16">
 
         <div class="mb-4">

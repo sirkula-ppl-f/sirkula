@@ -6,10 +6,13 @@ use App\Models\AuditLog;
 use App\Models\Hub;
 use App\Models\HubManager;
 use App\Models\User;
+use App\Notifications\HubManagerAssignedNotification;
+use App\Support\NotificationSender;
 use App\Support\RequestId;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class HubService
@@ -171,6 +174,11 @@ class HubService
                 HubManager::class,
                 $assignment->id,
                 "Menugaskan {$user->name} sebagai pengelola hub {$lockedHub->name}.",
+            );
+
+            NotificationSender::send(
+                $user,
+                new HubManagerAssignedNotification($lockedHub, (string) Str::uuid()),
             );
         });
     }

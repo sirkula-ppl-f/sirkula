@@ -8,6 +8,8 @@ use App\Models\Listing;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
+use App\Notifications\OrderCreatedNotification;
+use App\Support\NotificationSender;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -128,7 +130,15 @@ class CheckoutService
                 $this->saveOrderItems($order, $preparedItems);
                 $this->clearPurchasedCart($buyer, $cartItems);
 
-                return $order->load('items');
+                $order->load(['items', 'buyer', 'seller']);
+
+                if ($order->seller !== null) {
+                    NotificationSender::send($order->seller, new OrderCreatedNotification($order));
+                }
+
+                NotificationSender::send($buyer, new OrderCreatedNotification($order));
+
+                return $order;
             });
         } catch (QueryException $exception) {
             $existingOrder = $this->getExistingOrderForRequest(
