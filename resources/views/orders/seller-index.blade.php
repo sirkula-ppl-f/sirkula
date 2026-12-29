@@ -15,9 +15,18 @@
                 <select id="status" name="status"
                     class="rounded-lg border-gray-300 text-sm focus:border-brand-500 focus:ring-brand-500">
                     <option value="">Semua status</option>
+                    @php
+                        $statusLabels = [
+                            'PENDING_PAYMENT' => 'Menunggu Pembayaran',
+                            'PAYMENT_REVIEW' => 'Sedang Diperiksa',
+                            'PAID' => 'Lunas',
+                            'CANCELLED' => 'Dibatalkan',
+                            'EXPIRED' => 'Kedaluwarsa',
+                        ];
+                    @endphp
                     @foreach ($statuses as $status)
                         <option value="{{ $status }}" @selected($selectedStatus === $status)>
-                            {{ str_replace('_', ' ', $status) }}
+                            {{ $statusLabels[$status] ?? str_replace('_', ' ', $status) }}
                         </option>
                     @endforeach
                 </select>

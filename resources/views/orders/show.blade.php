@@ -23,7 +23,7 @@
             <x-orders.status-badge
                 :status="$order->status"
                 dusk="order-status"
-/>
+            />
         </div>
 
         <div class="grid gap-4 border-b border-gray-100 py-4 sm:grid-cols-2">

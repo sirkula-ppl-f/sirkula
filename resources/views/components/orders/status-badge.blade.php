@@ -3,7 +3,7 @@
 @php
     $labels = [
         'PENDING_PAYMENT' => 'Menunggu Pembayaran',
-        'PAYMENT_REVIEW' => 'Menunggu Verifikasi Pembayaran',
+        'PAYMENT_REVIEW' => 'Sedang Diperiksa',
         'PAID' => 'Lunas',
         'CANCELLED' => 'Dibatalkan',
         'EXPIRED' => 'Kedaluwarsa',
