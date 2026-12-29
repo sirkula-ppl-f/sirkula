@@ -3,6 +3,16 @@
         Item dikelompokkan per penjual. Checkout dilakukan satu penjual setiap kali proses.
     </p>
 
+    @if ($errors->any())
+        <div class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert" dusk="cart-errors">
+            <ul class="list-inside list-disc space-y-1">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     @forelse ($groups as $group)
         <section class="mb-6 rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200" aria-labelledby="penjual-{{ $group['seller']->id }}" dusk="cart-group">
             <h2 id="penjual-{{ $group['seller']->id }}" class="mb-4 text-base font-semibold">
@@ -22,7 +32,7 @@
                                 $foto = $listing->images->firstWhere('is_primary', true) ?? $listing->images->first();
                             @endphp
                             @if ($foto)
-                                <img src="{{ \Illuminate\Support\Facades\Storage::url($foto->path_foto) }}" alt="Foto {{ $listing->title }}" class="mb-2 h-16 w-16 rounded-md object-cover" dusk="cart-photo-{{ $item->id }}">
+                                <img src="{{ $foto->url }}" alt="Foto {{ $listing->title }}" class="mb-2 h-16 w-16 rounded-md object-cover" dusk="cart-photo-{{ $item->id }}">
                             @endif
                             <p class="font-medium">{{ $listing->title }}</p>
                             <p class="text-sm text-gray-600">

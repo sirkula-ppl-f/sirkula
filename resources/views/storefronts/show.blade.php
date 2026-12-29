@@ -11,13 +11,13 @@
                     </p>
                 @endif
 
-                <p class="mt-1 text-xs text-gray-500">
-                    sirkula.id/etalase/<span class="font-medium text-brand-700">{{ $storefront->slug }}</span>
-                    @if ($storefront->region)
-                        <span class="mx-1.5">&middot;</span>
-                        <span>{{ $storefront->region->name }}</span>
-                    @endif
-                </p>
+                @if ($storefront->region)
+                    <p class="mt-1 text-sm text-gray-600">
+                        Wilayah asal: <span class="font-medium text-gray-900">{{ $storefront->region->name }}</span>
+                    </p>
+                @endif
+
+                <p class="mt-1 text-xs text-gray-500">{{ url('/etalase') }}/{{ $storefront->slug }}</p>
             </div>
 
             <a
@@ -58,7 +58,7 @@
                         <div class="aspect-4/3 w-full overflow-hidden bg-gray-100">
                             @if ($primaryImage)
                                 <img
-                                    src="{{ Storage::url($primaryImage->path_foto) }}"
+                                    src="{{ $primaryImage->url }}"
                                     alt="{{ $listing->title }}"
                                     class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                                 >

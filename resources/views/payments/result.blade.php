@@ -1,10 +1,14 @@
 @php
     $payment = $order->payment;
+    $isExpiredByDeadline = $order->status === \App\Models\Order::STATUS_PENDING_PAYMENT
+        && $order->expires_at !== null
+        && $order->expires_at->isPast();
 
     // Status selalu dari database: halaman ini tidak membaca parameter dari redirect Midtrans.
     $state = match (true) {
         $order->status === \App\Models\Order::STATUS_PAID => 'berhasil',
         $order->status === \App\Models\Order::STATUS_PAYMENT_REVIEW => 'diperiksa',
+        $order->status === \App\Models\Order::STATUS_EXPIRED || $isExpiredByDeadline => 'kedaluwarsa',
         (bool) $payment?->status?->isFailure() => 'gagal',
         default => 'menunggu',
     };
@@ -18,6 +22,7 @@
                     @case('berhasil') Pembayaran berhasil @break
                     @case('diperiksa') Pembayaran sedang diperiksa @break
                     @case('gagal') Pembayaran gagal @break
+                    @case('kedaluwarsa') Pesanan kedaluwarsa @break
                     @default Menunggu pembayaran
                 @endswitch
             </h2>
@@ -39,6 +44,13 @@
                 @case('gagal')
                     Pembayaran tidak berhasil.
                     @break
+                @case('kedaluwarsa')
+                    @if ($order->status === \App\Models\Order::STATUS_EXPIRED)
+                        Pesanan ini sudah kedaluwarsa karena belum dibayar sampai batas waktu. Stok barang sudah dikembalikan.
+                    @else
+                        Batas waktu pembayaran pesanan ini telah berakhir sehingga pesanan tidak dapat dibayar lagi.
+                    @endif
+                    @break
                 @default
                     Kami belum menerima konfirmasi pembayaran. Halaman ini diperbarui setelah notifikasi diterima.
             @endswitch
@@ -49,5 +61,21 @@
                 Kembali ke halaman pembayaran
             </a>
         @endif
+
+        <div class="mt-6 flex flex-wrap gap-3 border-t border-gray-100 pt-4">
+            <a href="{{ route('orders.show', $order->id) }}" class="inline-flex items-center rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:opacity-90" dusk="view-order-detail">
+                Lihat Detail Pesanan
+            </a>
+
+            @if ($state === 'berhasil')
+                <a href="{{ route('orders.receipt', $order->id) }}" class="inline-flex items-center rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50" dusk="view-order-receipt">
+                    Lihat Bukti Transaksi
+                </a>
+            @endif
+
+            <a href="{{ route('orders.buyer.index') }}" class="inline-flex items-center rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50" dusk="view-buyer-orders">
+                Riwayat Pembelian
+            </a>
+        </div>
     </section>
 </x-layouts.app>

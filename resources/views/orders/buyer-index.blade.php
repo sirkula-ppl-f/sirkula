@@ -15,9 +15,18 @@
                 <select id="status" name="status"
                     class="rounded-lg border-gray-300 text-sm focus:border-brand-500 focus:ring-brand-500">
                     <option value="">Semua status</option>
+                    @php
+                        $statusLabels = [
+                            'PENDING_PAYMENT' => 'Menunggu Pembayaran',
+                            'PAYMENT_REVIEW' => 'Sedang Diperiksa',
+                            'PAID' => 'Lunas',
+                            'CANCELLED' => 'Dibatalkan',
+                            'EXPIRED' => 'Kedaluwarsa',
+                        ];
+                    @endphp
                     @foreach ($statuses as $status)
                         <option value="{{ $status }}" @selected($selectedStatus === $status)>
-                            {{ str_replace('_', ' ', $status) }}
+                            {{ $statusLabels[$status] ?? str_replace('_', ' ', $status) }}
                         </option>
                     @endforeach
                 </select>
@@ -49,9 +58,7 @@
                     </p>
                 </div>
 
-                <span class="rounded-md bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700">
-                    {{ str_replace('_', ' ', $order->status) }}
-                </span>
+                <x-orders.status-badge :status="$order->status" />
             </div>
 
             <div class="py-4">
@@ -84,10 +91,20 @@
                     </p>
                 </div>
 
-                <a href="{{ route('orders.show', $order->id) }}"
-                    class="rounded-lg border border-brand-700 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50">
-                    Detail pesanan
-                </a>
+                <div class="flex flex-wrap gap-2">
+                    @if ($order->isPayable())
+                        <a href="{{ route('payments.show', $order->id) }}"
+                            class="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
+                            dusk="continue-payment-{{ $order->id }}">
+                            Lanjutkan Pembayaran
+                        </a>
+                    @endif
+
+                    <a href="{{ route('orders.show', $order->id) }}"
+                        class="rounded-lg border border-brand-700 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50">
+                        Detail pesanan
+                    </a>
+                </div>
             </div>
         </article>
     @empty

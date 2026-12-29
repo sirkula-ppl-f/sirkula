@@ -4,12 +4,11 @@
     $kelasLabel = 'block text-xs font-bold text-gray-800 mb-1.5';
 @endphp
 
-<x-layouts.app title="{{ $storefront ? 'Ubah Etalase' : 'Buat Etalase' }}">
+<x-layouts.app title="{{ $storefront ? 'Etalase Saya' : 'Buat Etalase' }}">
     <a href="{{ route('listings.index') }}" class="mb-3 inline-flex items-center text-sm font-medium text-brand-700 hover:underline">
         &larr; Kembali ke Listing Saya
     </a>
 
-    <h1 class="text-3xl font-bold text-gray-900">{{ $storefront ? 'Etalase Saya' : 'Buat Etalase' }}</h1>
     <p class="mt-1 mb-6 text-sm text-gray-500">
         Etalase adalah toko untuk produk upcycle kamu. Setiap akun memiliki satu etalase. Produk baru tayang setelah disetujui pengelola Hub.
     </p>

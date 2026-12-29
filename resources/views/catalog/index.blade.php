@@ -335,7 +335,7 @@
                 <div class="relative flex h-32 w-full items-center justify-center overflow-hidden sm:h-40 {{ $style['photo'] }}">
                     @if ($primaryImage)
                         <img
-                            src="{{ Storage::url($primaryImage->path_foto) }}"
+                            src="{{ $primaryImage->url }}"
                             alt="{{ $listing->title }}"
                             class="h-full w-full object-cover transition duration-200 group-hover:scale-105"
                             loading="lazy"
