@@ -86,6 +86,7 @@ class CircularActivityBrowserTest extends DuskTestCase
         $this->browse(function (Browser $browser) use ($warga) {
             $browser->loginAs($warga)
                 ->visit('/dashboard')
+                ->click('@nav-account')
                 ->waitFor('@nav-circular-activity')
                 ->click('@nav-circular-activity')
                 ->waitForLocation('/aktivitas-sirkular')

@@ -20,6 +20,7 @@ class ProfilTest extends DuskTestCase
         $this->browse(function (Browser $browser) use ($user, $region) {
             $browser->loginAs($user)
                 ->visit('/dashboard')
+                ->click('@nav-account')
                 ->click('@nav-profil')
                 ->waitForLocation('/profil')
                 ->click('@edit-profile-button')
