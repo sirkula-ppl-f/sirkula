@@ -20,7 +20,6 @@ class DatabaseSeeder extends Seeder
             AdminSeeder::class,
             MasterDataSeeder::class,
             WilayahIndonesiaSeeder::class,
-            GuideSeeder::class,
         ]);
     }
 }
