@@ -9,6 +9,7 @@ use App\Services\Payments\PaymentGateway;
 use App\Services\Payments\PaymentReconciliationService;
 use App\Services\Payments\PaymentStatusResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Tests\Support\FakePaymentGateway;
 use Tests\Support\InteractsWithMidtrans;
 use Tests\TestCase;
@@ -176,5 +177,41 @@ class PaymentReconciliationTest extends TestCase
 
         $this->assertSame(0, app(PaymentReconciliationService::class)->reconcile(0));
         $this->assertSame(Order::STATUS_PENDING_PAYMENT, $order->fresh()->status);
+    }
+
+    public function test_peringatan_pembayaran_tertahan_hanya_dicatat_sekali(): void
+    {
+        $this->setUpMidtrans();
+        $this->orderDenganPayment(['total' => 112500]);
+        Payment::sole()->update(['created_at' => now()->subMinutes(10), 'updated_at' => now()->subMinutes(10)]);
+
+        app()->instance(PaymentGateway::class, $this->gatewayDenganStatus('pending'));
+        Log::spy();
+
+        $service = app(PaymentReconciliationService::class);
+        $service->reconcile(0);
+        $service->reconcile(0);
+        $service->reconcile(0);
+
+        Log::shouldHaveReceived('warning')
+            ->with('Pembayaran belum selesai lebih dari batas peringatan', \Mockery::type('array'))
+            ->once();
+    }
+
+    public function test_peringatan_tidak_dicatat_untuk_pembayaran_lebih_dari_24_jam(): void
+    {
+        $this->setUpMidtrans();
+        $this->orderDenganPayment(['total' => 112500]);
+        Payment::sole()->update(['created_at' => now()->subDays(2), 'updated_at' => now()->subDays(2)]);
+
+        app()->instance(PaymentGateway::class, $this->gatewayDenganStatus('pending'));
+        Log::spy();
+
+        app(PaymentReconciliationService::class)->reconcile(0);
+
+        Log::shouldNotHaveReceived('warning', [
+            'Pembayaran belum selesai lebih dari batas peringatan',
+            \Mockery::type('array'),
+        ]);
     }
 }

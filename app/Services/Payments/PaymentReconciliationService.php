@@ -4,6 +4,7 @@ namespace App\Services\Payments;
 
 use App\Models\Payment;
 use App\Models\PaymentEvent;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -60,8 +61,20 @@ class PaymentReconciliationService
         Payment::query()
             ->where('status', 'PENDING')
             ->where('created_at', '<=', now()->subMinutes(self::PERINGATAN_MENIT))
+            ->where('created_at', '>=', now()->subHours(self::JENDELA_JAM))
             ->get()
             ->each(function (Payment $payment) {
+                // Dicatat sekali per pembayaran, supaya log tidak penuh tiap menit.
+                $sudahDicatat = ! Cache::add(
+                    'peringatan-pembayaran:'.$payment->provider_ref,
+                    true,
+                    now()->addHours(self::JENDELA_JAM),
+                );
+
+                if ($sudahDicatat) {
+                    return;
+                }
+
                 Log::warning('Pembayaran belum selesai lebih dari batas peringatan', [
                     'provider_ref' => $payment->provider_ref,
                     'batas_menit' => self::PERINGATAN_MENIT,
