@@ -84,6 +84,30 @@ class PaymentReconciliationService
         return $diproses;
     }
 
+    /**
+     * Cek satu pembayaran langsung ke gateway (dipakai halaman hasil setelah pembeli kembali dari Midtrans).
+     * Status tetap diambil dari server-ke-Midtrans, bukan dari parameter URL.
+     */
+    public function reconcileOne(Payment $payment): bool
+    {
+        try {
+            $payload = $this->gateway->fetchStatus($payment->provider_ref);
+            $event = $this->catat($payment, $payload);
+
+            if ($event === null) {
+                return false;
+            }
+
+            $this->resolver->process($event);
+
+            return true;
+        } catch (\Throwable $e) {
+            $this->catatGagal($payment->provider_ref, $e);
+
+            return false;
+        }
+    }
+
     /** Event yang tertahan di PENDING (karena error sebelumnya) dicoba lagi. */
     private function ulangiEventTertahan(): int
     {

@@ -5,6 +5,7 @@ namespace Tests\Feature\Payments;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
+use App\Models\User;
 use App\Services\Payments\PaymentGateway;
 use App\Services\Payments\PaymentReconciliationService;
 use App\Services\Payments\PaymentStatusResolver;
@@ -213,5 +214,31 @@ class PaymentReconciliationTest extends TestCase
             'Pembayaran belum selesai lebih dari batas peringatan',
             \Mockery::type('array'),
         ]);
+    }
+
+    public function test_halaman_hasil_langsung_memperbarui_status_dari_gateway(): void
+    {
+        $this->setUpMidtrans();
+        $order = $this->orderDenganPayment(['total' => 112500]);
+        $pembeli = User::query()->findOrFail($order->buyer_id);
+
+        app()->instance(PaymentGateway::class, $this->gatewayDenganStatus('settlement', 112500));
+
+        $this->actingAs($pembeli)->get(route('payments.result', $order->id))->assertOk();
+
+        $this->assertSame(Order::STATUS_PAID, $order->fresh()->status);
+    }
+
+    public function test_halaman_bayar_langsung_memperbarui_status_dari_gateway(): void
+    {
+        $this->setUpMidtrans();
+        $order = $this->orderDenganPayment(['total' => 112500]);
+        $pembeli = User::query()->findOrFail($order->buyer_id);
+
+        app()->instance(PaymentGateway::class, $this->gatewayDenganStatus('settlement', 112500));
+
+        $this->actingAs($pembeli)->get(route('payments.show', $order->id))->assertOk();
+
+        $this->assertSame(Order::STATUS_PAID, $order->fresh()->status);
     }
 }
