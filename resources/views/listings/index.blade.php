@@ -48,7 +48,7 @@
                         @endif
                         {{-- PBI-06: alasan moderasi hanya untuk admin, jadi penjual hanya melihat keterangan umum. --}}
                         @if ($listing->moderation_status === \App\Enums\ListingModerationStatus::Hidden)
-                            <p class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-red-700" dusk="listing-nonaktif-admin">Listing ini dinonaktifkan admin dan tidak tampil di katalog. Mengubah listing tidak otomatis menampilkannya lagi.</p>
+                            <p class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-red-700" dusk="listing-nonaktif-admin">Listing ini dinonaktifkan admin dan tidak tampil di katalog.@if ($listing->tab !== 'arsip') Mengubah listing tidak otomatis menampilkannya lagi.@endif</p>
                         @endif
                     </td>
                     <td class="px-5 py-4">{{ \App\Enums\ListingType::tryFrom((string) $listing->listing_type)?->label() ?? '-' }}</td>

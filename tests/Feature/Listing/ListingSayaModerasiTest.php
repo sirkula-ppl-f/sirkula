@@ -156,6 +156,21 @@ class ListingSayaModerasiTest extends TestCase
             ->assertDontSee('Meja Kayu Jati');
     }
 
+    public function test_listing_arsip_yang_dinonaktifkan_hanya_mendapat_keterangan_singkat(): void
+    {
+        $this->nonaktifkan($this->listing(['title' => 'Rak Buku Bekas', 'publish_status' => Listing::PUBLISH_ARCHIVED]));
+
+        foreach (['arsip', ''] as $status) {
+            $this->halaman($status)
+                ->assertSee('Rak Buku Bekas')
+                ->assertSee('>DIARSIPKAN</span>', false)
+                ->assertSee('dusk="listing-nonaktif-admin">Listing ini dinonaktifkan admin dan tidak tampil di katalog.</p>', false)
+                ->assertDontSee('Mengubah listing tidak otomatis menampilkannya lagi.');
+        }
+
+        $this->halaman('nonaktif')->assertDontSee('Rak Buku Bekas');
+    }
+
     public function test_listing_yang_dipulihkan_kembali_tayang_tanpa_keterangan(): void
     {
         $this->pulihkan($this->nonaktifkan($this->listing(['title' => 'Lemari Pakaian'])));
