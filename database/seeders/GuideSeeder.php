@@ -25,7 +25,7 @@ class GuideSeeder extends Seeder
         ];
 
         foreach ($guides as [$title, $placements, $status, $body]) {
-            $guide = Guide::updateOrCreate(
+            $guide = Guide::firstOrCreate(
                 ['slug' => Str::slug($title)],
                 [
                     'title' => $title,
@@ -34,7 +34,9 @@ class GuideSeeder extends Seeder
                 ]
             );
 
-            $guide->syncPlacements($placements);
+            if ($guide->wasRecentlyCreated) {
+                $guide->syncPlacements($placements);
+            }
         }
     }
 }
