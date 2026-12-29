@@ -166,14 +166,14 @@
                                     'bg-brand-50/40' => $isSelected,
                                 ])
                             >
-                                <th scope="row" class="max-w-48 px-4 py-3 text-left font-medium wrap-break-word text-gray-900 sm:max-w-xs">
+                                <th scope="row" class="min-w-48 max-w-64 px-4 py-3 text-left font-medium wrap-break-word text-gray-900 sm:max-w-sm">
                                     {{ $item->name }}
-                                    <span class="block break-all text-xs font-normal text-gray-500">{{ $item->email }}</span>
+                                    <span class="block wrap-break-word text-xs font-normal text-gray-500">{{ $item->email }}</span>
                                 </th>
-                                <td class="px-4 py-3 text-gray-800">
+                                <td class="whitespace-nowrap px-4 py-3 text-gray-800">
                                     {{ $roleLabel }}
                                 </td>
-                                <td class="px-4 py-3">
+                                <td class="whitespace-nowrap px-4 py-3">
                                     <span
                                         @class([
                                             'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset',
@@ -184,7 +184,7 @@
                                         {{ $statusLabel }}
                                     </span>
                                 </td>
-                                <td class="px-4 py-3">
+                                <td class="whitespace-nowrap px-4 py-3">
                                     <a
                                         href="{{ route('admin.users.index', $selectQuery) }}"
                                         dusk="select-user-{{ $item->id }}"

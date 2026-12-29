@@ -5,7 +5,7 @@
         'archived'  => 'bg-gray-200 text-gray-700',
     ];
 @endphp
-<x-layouts.app>
+<x-layouts.app :page-title="__('guides.title')">
     <div>
         <div class="mb-4">
             <a class="inline-flex items-center text-sm font-semibold text-brand-600 hover:text-brand-700 transition-colors group" href="{{ route('admin.dashboard') }}">

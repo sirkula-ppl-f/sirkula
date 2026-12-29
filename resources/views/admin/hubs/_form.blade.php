@@ -128,7 +128,7 @@
 <div class="flex gap-3">
     <button
         type="submit"
-        class="rounded-lg bg-blue-600 px-5 py-2 text-white"
+        class="rounded-lg bg-brand-600 px-5 py-2 font-semibold text-white transition hover:bg-brand-700"
     >
         {{ $method === 'PUT'
             ? __('hub.form.update', [], 'id')

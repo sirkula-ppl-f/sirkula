@@ -1,9 +1,9 @@
-@props(['title' => null])
+@props(['title' => null, 'pageTitle' => null])
 
 @php
     $user = auth()->user();
     $isAdmin = $user?->isAdmin() ?? false;
-    $isAdminPanel = $isAdmin && request()->routeIs('admin.*');
+    $isAdminPanel = $isAdmin && request()->routeIs('admin.*', 'manager.listing-verification.*');
 
     // Tautan umum untuk tampilan warga. Menu transaksi pribadi warga (mis. Keranjang) disembunyikan bagi Admin.
     // Key opsional: 'active' (pola routeIs untuk status aktif, bawaan 'route'), 'dusk', dan 'icon'.
@@ -84,7 +84,7 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
-        @include('partials.head', ['title' => $title])
+        @include('partials.head', ['title' => $pageTitle ?? $title])
     </head>
     <body class="min-h-screen bg-gray-50 font-sans text-gray-900 antialiased">
         <a href="#konten" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:shadow">
@@ -484,7 +484,7 @@
         @endif
 
         <div @class(['md:pl-64' => $isAdminPanel])>
-            <main id="konten" class="mx-auto max-w-6xl px-4 py-8">
+            <main id="konten" @class(['mx-auto px-4 py-8', 'max-w-7xl' => $isAdminPanel, 'max-w-6xl' => ! $isAdminPanel])>
                 <x-alert class="mb-6" />
 
                 @if ($title)

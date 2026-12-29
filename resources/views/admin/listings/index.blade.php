@@ -84,39 +84,39 @@
 
             <thead class="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
                 <tr>
-                    <th scope="col" class="px-4 py-3">{{ $columns['listing'] }}</th>
-                    <th scope="col" class="px-4 py-3">{{ $columns['type'] }}</th>
-                    <th scope="col" class="px-4 py-3">{{ $columns['category'] }}</th>
-                    <th scope="col" class="px-4 py-3">{{ $columns['seller'] }}</th>
-                    <th scope="col" class="px-4 py-3">{{ $columns['hub'] }}</th>
-                    <th scope="col" class="px-4 py-3">{{ $columns['region'] }}</th>
-                    <th scope="col" class="px-4 py-3 text-right">{{ $columns['price'] }}</th>
-                    <th scope="col" class="px-4 py-3">{{ $columns['review'] }}</th>
-                    <th scope="col" class="px-4 py-3">{{ $columns['moderation'] }}</th>
-                    <th scope="col" class="px-4 py-3">{{ $columns['catalog'] }}</th>
-                    <th scope="col" class="px-4 py-3">{{ $columns['action'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['listing'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['type'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['category'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['seller'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['hub'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['region'] }}</th>
+                    <th scope="col" class="px-3 py-3 text-right">{{ $columns['price'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['review'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['moderation'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['catalog'] }}</th>
+                    <th scope="col" class="sticky right-0 bg-gray-50 px-3 py-3 shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.08)]">{{ $columns['action'] }}</th>
                 </tr>
             </thead>
 
             <tbody class="divide-y divide-gray-200">
                 @forelse ($listings as $listing)
                     <tr dusk="listing-row-{{ $listing->id }}">
-                        <th scope="row" class="min-w-48 max-w-xs px-4 py-3 text-left font-medium text-gray-900">
+                        <th scope="row" class="min-w-40 max-w-xs px-3 py-3 text-left font-medium text-gray-900">
                             <span class="wrap-break-word">{{ $listing->title }}</span>
                             <span class="block text-xs font-normal text-gray-500">{{ __('listing-moderation.admin.listing_id', ['id' => $listing->id]) }}</span>
                         </th>
-                        <td class="whitespace-nowrap px-4 py-3 text-gray-800">{{ ListingType::tryFrom((string) $listing->listing_type)?->label() ?? ($listing->listing_type ?: $none) }}</td>
-                        <td class="px-4 py-3 text-gray-800">{{ $listing->category?->name ?? $none }}</td>
-                        <td class="px-4 py-3 text-gray-800">{{ $listing->seller?->name ?? $none }}</td>
-                        <td class="px-4 py-3 text-gray-800">{{ $listing->hub?->name ?? $none }}</td>
-                        <td class="px-4 py-3 text-gray-800">{{ $listing->region?->name ?? $none }}</td>
-                        <td class="whitespace-nowrap px-4 py-3 text-right text-gray-900">{{ IndonesianFormat::rupiah((int) $listing->price) }}</td>
-                        <td class="px-4 py-3 text-gray-800">{{ ListingStatusLabel::review($listing->review_status) }}</td>
-                        <td class="px-4 py-3">
+                        <td class="whitespace-nowrap px-3 py-3 text-gray-800">{{ ListingType::tryFrom((string) $listing->listing_type)?->label() ?? ($listing->listing_type ?: $none) }}</td>
+                        <td class="px-3 py-3 text-gray-800">{{ $listing->category?->name ?? $none }}</td>
+                        <td class="px-3 py-3 text-gray-800">{{ $listing->seller?->name ?? $none }}</td>
+                        <td class="px-3 py-3 text-gray-800">{{ $listing->hub?->name ?? $none }}</td>
+                        <td class="px-3 py-3 text-gray-800">{{ $listing->region?->name ?? $none }}</td>
+                        <td class="whitespace-nowrap px-3 py-3 text-right text-gray-900">{{ IndonesianFormat::rupiah((int) $listing->price) }}</td>
+                        <td class="px-3 py-3 text-gray-800">{{ ListingStatusLabel::review($listing->review_status) }}</td>
+                        <td class="px-3 py-3">
                             <x-listing-moderation.status-badge :status="$listing->moderation_status" />
                         </td>
-                        <td class="px-4 py-3 text-gray-800" dusk="listing-catalog-{{ $listing->id }}">{{ $listing->isPurchasable() ? __('listing-moderation.catalog.yes') : __('listing-moderation.catalog.no') }}</td>
-                        <td class="px-4 py-3">
+                        <td class="px-3 py-3 text-gray-800" dusk="listing-catalog-{{ $listing->id }}">{{ $listing->isPurchasable() ? __('listing-moderation.catalog.yes') : __('listing-moderation.catalog.no') }}</td>
+                        <td class="sticky right-0 whitespace-nowrap bg-white px-3 py-3 shadow-[-4px_0_6px_-4px_rgba(0,0,0,0.08)]">
                             <a
                                 href="{{ route('admin.listings.show', $listing) }}"
                                 class="font-semibold text-brand-700 underline-offset-4 hover:underline"

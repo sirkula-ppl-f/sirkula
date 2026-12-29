@@ -4,7 +4,7 @@ namespace Tests\Browser;
 
 use App\Models\Guide;
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Laravel\Dusk\Browser;
 use Tests\DuskTestCase;
 
@@ -17,7 +17,7 @@ use Tests\DuskTestCase;
  */
 class GuideBrowserTest extends DuskTestCase
 {
-    use DatabaseMigrations;
+    use DatabaseTruncation;
 
     private function tungguAngka(Guide $guide, string $kolom, int $nilai): void
     {

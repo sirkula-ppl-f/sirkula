@@ -222,4 +222,30 @@ class AdminMonitoringDashboardTest extends TestCase
         $this->assertStringNotContainsString('<img src=x onerror=alert(1)>', $html);
         $this->assertStringContainsString('&lt;script&gt;alert(&quot;xss-region&quot;)&lt;/script&gt;', $html);
     }
+
+    public function test_hub_diarsipkan_ditandai_pada_filter_dashboard_monitoring(): void
+    {
+        $region = Region::create(['name' => 'Jawa Barat', 'code' => '32']);
+
+        $activeHub = Hub::create([
+            'name' => 'Bank Daur Ulang Telkom',
+            'type' => 'BANK_SAMPAH',
+            'region_id' => $region->id,
+            'public_address' => 'Jl. Telekomunikasi No. 1',
+            'status' => 'ACTIVE',
+        ]);
+
+        $archivedHub = Hub::create([
+            'name' => 'Bank Daur Ulang Telkom',
+            'type' => 'BANK_SAMPAH',
+            'region_id' => $region->id,
+            'public_address' => 'Jl. Telekomunikasi No. 2',
+            'status' => 'ARCHIVED',
+        ]);
+
+        $options = app(AdminMonitoringService::class)->hubOptions();
+
+        $this->assertSame('Bank Daur Ulang Telkom', $options[$activeHub->id]);
+        $this->assertSame('Bank Daur Ulang Telkom (diarsipkan)', $options[$archivedHub->id]);
+    }
 }

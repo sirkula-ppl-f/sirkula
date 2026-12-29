@@ -1,4 +1,4 @@
-<x-layouts.app>
+<x-layouts.app :page-title="__('guides.title')">
     <section class="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
         <div class="mb-8">
             <p class="text-sm font-semibold text-brand-600">

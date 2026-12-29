@@ -140,7 +140,8 @@ class ListingModerationTest extends DuskTestCase
                 if (el.tagName === 'SELECT') {
                     ctx.font = cs.font;
                     teks = el.options[el.selectedIndex].text;
-                    butuh = Math.ceil(ctx.measureText(teks).width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 20);
+                    const panahBawaan = cs.appearance === 'none' ? 0 : 20;
+                    butuh = Math.ceil(ctx.measureText(teks).width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + panahBawaan);
                 }
 
                 return [el.name, teks, el.clientWidth, butuh, el.getBoundingClientRect().right <= batasKanan + 0.5];
