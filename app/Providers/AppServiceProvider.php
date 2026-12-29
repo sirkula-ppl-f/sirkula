@@ -30,6 +30,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('listing-review', fn (Request $request) => Limit::perMinute(30)
             ->by('listing-review|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
+        // NFR-007: checkout dibatasi 10 kali per menit per pengguna.
+        RateLimiter::for('checkout', fn (Request $request) => Limit::perMinute(10)
+            ->by('checkout|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
         View::composer('components.layouts.app', function ($view) {
             $view->with(
                 'unreadNotificationCount',

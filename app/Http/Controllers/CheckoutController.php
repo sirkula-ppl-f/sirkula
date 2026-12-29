@@ -7,6 +7,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class CheckoutController extends Controller
 {
@@ -17,12 +18,18 @@ class CheckoutController extends Controller
     /**
      * Menampilkan ringkasan checkout untuk satu penjual.
      */
-    public function create(Request $request, int $seller): View
+    public function create(Request $request, int $seller): View|RedirectResponse
     {
-        $preview = $this->checkout->preview(
-            $request->user(),
-            $seller
-        );
+        try {
+            $preview = $this->checkout->preview(
+                $request->user(),
+                $seller
+            );
+        } catch (ValidationException $exception) {
+            return redirect()
+                ->route('cart.index')
+                ->withErrors($exception->errors());
+        }
 
         return view('checkout.create', [
             'seller' => $preview['seller'],
