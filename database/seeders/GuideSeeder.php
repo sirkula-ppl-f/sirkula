@@ -12,19 +12,26 @@ class GuideSeeder extends Seeder
     {
         $guides = [
             ['Memahami tipe listing', ['listing_form'], 'published',
-                'Pilih tipe listing sesuai kondisi material: dijual, dicari, atau dibagikan.'],
+                'Pilih tipe listing sesuai jenis produk: Barang Bekas (PRELOVED), Material Daur Ulang (RECYCLABLE), atau Produk Upcycle (UPCYCLE).'],
+
             ['Satuan lot untuk material', ['listing_form', 'detail_page'], 'published',
                 'Material dijual per lot. Cantumkan berat total per lot agar pembeli bisa membandingkan dengan harga acuan.'],
+
             ['Menjual dengan bertanggung jawab', ['detail_page'], 'draft',
                 'Pastikan material bersih, terpilah, dan sesuai deskripsi sebelum diterbitkan.'],
-            ['Batasan klaim dampak', ['dashboard'], 'archived',
+
+            ['Batasan klaim dampak', ['dashboard'], 'published',
                 'Klaim dampak lingkungan hanya boleh berdasarkan data yang bisa diverifikasi.'],
         ];
 
         foreach ($guides as [$title, $placements, $status, $body]) {
             $guide = Guide::firstOrCreate(
                 ['slug' => Str::slug($title)],
-                ['title' => $title, 'status' => $status, 'body' => $body]
+                [
+                    'title' => $title,
+                    'status' => $status,
+                    'body' => $body,
+                ]
             );
 
             if ($guide->wasRecentlyCreated) {

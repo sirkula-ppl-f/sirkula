@@ -3,7 +3,10 @@
 namespace App\Services\Orders;
 
 use App\Models\Order;
+use App\Models\User;
+use App\Notifications\OrderExpiredNotification;
 use App\Services\OrderStatusHistoryService;
+use App\Support\NotificationSender;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -52,6 +55,7 @@ class OrderExpiryService
                 );
 
                 $this->stock->release($order);
+                NotificationSender::send(User::query()->find($order->buyer_id), new OrderExpiredNotification($order));
 
                 return true;
             });

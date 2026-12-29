@@ -129,4 +129,17 @@ class OrderExpiryTest extends TestCase
 
         $this->assertSame(Order::STATUS_PENDING_PAYMENT, $order->fresh()->status);
     }
+
+    public function test_pembeli_mendapat_notifikasi_saat_pesanan_kedaluwarsa(): void
+    {
+        [$order] = $this->pesanan(stokTersisa: 3, jumlahDibeli: 2, expiresAt: now()->subMinute());
+        $pembeli = User::query()->findOrFail($order->buyer_id);
+
+        app(OrderExpiryService::class)->expireDue();
+
+        $notifikasi = $pembeli->notifications()->first();
+        $this->assertNotNull($notifikasi);
+        $this->assertSame('order_expired', $notifikasi->data['type']);
+        $this->assertStringContainsString($order->order_number, $notifikasi->data['message']);
+    }
 }
