@@ -88,7 +88,8 @@ class ReferencePricePublicNavigationTest extends TestCase
         $html = $this->actingAs($warga)->get(route('dashboard'))->assertOk()->getContent();
 
         $this->assertTautanPublik($html, aktif: false);
-        $this->assertLessThan($this->posisi($html, 'dusk="nav-reference-prices"'), $this->posisi($html, 'dusk="nav-profil"'));
+        $this->assertLessThan($this->posisi($html, 'dusk="nav-account"'), $this->posisi($html, 'dusk="nav-reference-prices"'));
+        $this->assertLessThan($this->posisi($html, 'dusk="nav-profil"'), $this->posisi($html, 'dusk="nav-account"'));
         $this->assertStringNotContainsString('dusk="nav-admin-reference-prices"', $html);
 
         $this->assertTautanPublik($this->actingAs($warga)->get(route('reference-prices.index'))->getContent(), aktif: true);

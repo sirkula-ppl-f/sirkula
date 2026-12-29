@@ -8,31 +8,36 @@
     // Tautan umum untuk tampilan warga. Menu transaksi pribadi warga (mis. Keranjang) disembunyikan bagi Admin.
     // Key opsional: 'active' (pola routeIs untuk status aktif, bawaan 'route'), 'dusk', dan 'icon'.
     $links = [];
+    $accountLinks = [];
+    $actions = [];
     $adminSections = [];
 
     if ($user) {
         $links[] = ['label' => 'Beranda', 'route' => 'dashboard'];
         $links[] = ['label' => 'Katalog', 'route' => 'catalog.index', 'active' => 'catalog.*', 'dusk' => 'nav-catalog'];
+        $links[] = ['label' => 'Panduan', 'route' => 'guides.index', 'active' => 'guides.*', 'dusk' => 'nav-guides-public'];
         $links[] = ['label' => __('hub.directory.nav', [], 'id'), 'route' => 'hubs.index', 'active' => 'hubs.*', 'dusk' => 'nav-hubs-directory'];
 
         if (! $isAdmin) {
-            $links[] = ['label' => 'Listing Saya', 'route' => 'listings.index', 'active' => 'listings.*'];
-            $links[] = ['label' => 'Keranjang', 'route' => 'cart.index', 'active' => 'cart.*', 'dusk' => 'nav-cart'];
-            $links[] = ['label' => __('hub-membership.nav', [], 'id'), 'route' => 'hub-memberships.index', 'active' => 'hub-memberships.*', 'dusk' => 'nav-hub-memberships'];
+            $accountLinks[] = ['label' => 'Listing Saya', 'route' => 'listings.index', 'active' => 'listings.*'];
+            $actions[] = ['label' => 'Keranjang', 'route' => 'cart.index', 'active' => 'cart.*', 'dusk' => 'nav-cart'];
+            $accountLinks[] = ['label' => 'Riwayat Pembelian', 'route' => 'orders.buyer.index', 'active' => 'orders.buyer.*', 'dusk' => 'nav-buyer-orders'];
+            $accountLinks[] = ['label' => 'Riwayat Penjualan', 'route' => 'orders.seller.index', 'active' => 'orders.seller.*', 'dusk' => 'nav-seller-orders'];
+            $accountLinks[] = ['label' => __('hub-membership.nav', [], 'id'), 'route' => 'hub-memberships.index', 'active' => 'hub-memberships.*', 'dusk' => 'nav-hub-memberships'];
 
             if ($user->hubAssignments()->active()->whereHas('hub', fn ($query) => $query->active())->exists()) {
-                $links[] = ['label' => __('hub-membership.manager_nav', [], 'id'), 'route' => 'manager.hub-memberships.index', 'active' => 'manager.hub-memberships.*', 'dusk' => 'nav-manager-hub-memberships'];
-                $links[] = ['label' => __('listing-verification.nav', [], 'id'), 'route' => 'manager.listing-verification.index', 'active' => 'manager.listing-verification.*', 'dusk' => 'nav-listing-verification'];
+                $accountLinks[] = ['label' => __('hub-membership.manager_nav', [], 'id'), 'route' => 'manager.hub-memberships.index', 'active' => 'manager.hub-memberships.*', 'dusk' => 'nav-manager-hub-memberships'];
+                $accountLinks[] = ['label' => __('listing-verification.nav', [], 'id'), 'route' => 'manager.listing-verification.index', 'active' => 'manager.listing-verification.*', 'dusk' => 'nav-listing-verification'];
             }
         }
-        $links[] = ['label' => 'Profil', 'route' => 'profil.index', 'active' => 'profil.*', 'dusk' => 'nav-profil'];
+        $accountLinks[] = ['label' => 'Profil', 'route' => 'profil.index', 'active' => 'profil.*', 'dusk' => 'nav-profil'];
         if ($isAdmin) {
             // Admin sebagai peninjau cadangan verifikasi listing (FR-011).
-            $links[] = ['label' => __('listing-verification.nav', [], 'id'), 'route' => 'manager.listing-verification.index', 'active' => 'manager.listing-verification.*', 'dusk' => 'nav-listing-verification'];
+            $accountLinks[] = ['label' => __('listing-verification.nav', [], 'id'), 'route' => 'manager.listing-verification.index', 'active' => 'manager.listing-verification.*', 'dusk' => 'nav-listing-verification'];
         }
-        $links[] = ['label' => 'Aktivitas Sirkular', 'route' => 'circular-activity.index', 'active' => 'circular-activity.*', 'dusk' => 'nav-circular-activity'];
+        $accountLinks[] = ['label' => 'Aktivitas Sirkular', 'route' => 'circular-activity.index', 'active' => 'circular-activity.*', 'dusk' => 'nav-circular-activity'];
         $links[] = ['label' => __('reference-prices.nav.public'), 'route' => 'reference-prices.index', 'active' => 'reference-prices.*', 'dusk' => 'nav-reference-prices'];
-        $links[] = ['label' => 'Notifikasi', 'route' => 'notifications.index', 'active' => 'notifications.*', 'dusk' => 'nav-notifications', 'badge' => $unreadNotificationCount ?? 0];
+        $actions[] = ['label' => 'Notifikasi', 'route' => 'notifications.index', 'active' => 'notifications.*', 'dusk' => 'nav-notifications', 'badge' => $unreadNotificationCount ?? 0];
 
         if ($isAdmin) {
             $adminSections = [
@@ -277,7 +282,7 @@
         @else
             {{-- Navbar Horizontal Standar untuk Warga dan Tamu --}}
             <header class="border-b border-gray-200 bg-white">
-                <nav aria-label="Navigasi utama" class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
+                <nav aria-label="Navigasi utama" class="mx-auto flex max-w-6xl flex-wrap lg:flex-nowrap items-center gap-x-6 gap-y-3 px-4 py-3">
                     <a
                         href="{{ url('/') }}"
                         dusk="nav-brand"
@@ -294,15 +299,16 @@
                         <span>{{ config('app.name') }}</span>
                     </a>
 
-                    {{-- Tombol buka/tutup menu seluler (muncul saat JS aktif di layar < md) --}}
+                    {{-- Tombol buka/tutup menu seluler (muncul saat JS aktif di layar < lg) --}}
                     <button
                         type="button"
                         hidden
                         data-nav-toggle
+                        data-horizontal
                         aria-controls="nav-menu-panel"
                         aria-expanded="false"
                         dusk="nav-toggle"
-                        class="ms-auto inline-flex items-center justify-center rounded-md border border-gray-300 bg-white p-2 text-gray-700 hover:bg-gray-50 md:hidden"
+                        class="ms-auto inline-flex items-center justify-center rounded-md border border-gray-300 bg-white p-2 text-gray-700 hover:bg-gray-50 lg:hidden"
                     >
                         <span class="sr-only" data-nav-toggle-label>Buka menu navigasi</span>
                         <svg data-nav-icon-open class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -316,9 +322,9 @@
                     <div
                         id="nav-menu-panel"
                         dusk="nav-menu-panel"
-                        class="w-full max-md:border-t max-md:border-gray-100 max-md:pt-2 md:flex md:w-auto md:flex-1 md:items-center md:justify-between md:gap-x-6"
+                        class="w-full max-lg:border-t max-lg:border-gray-100 max-lg:pt-2 lg:flex lg:w-auto lg:flex-1 lg:items-center lg:justify-between lg:gap-x-6"
                     >
-                        <ul class="flex flex-col gap-y-1 text-sm font-medium md:flex-row md:flex-wrap md:items-center md:gap-x-4 md:gap-y-2">
+                        <ul class="flex flex-col gap-y-1 text-sm font-medium lg:flex-row lg:whitespace-nowrap lg:items-center lg:gap-x-1 lg:gap-y-2">
                             @auth
                                 @foreach ($links as $link)
                                     @php($isCurrent = request()->routeIs($link['active'] ?? $link['route']))
@@ -326,20 +332,14 @@
                                         <a
                                             href="{{ route($link['route']) }}"
                                             @class([
-                                                'block rounded-md px-2 py-2 md:px-1 md:py-0.5',
-                                                'bg-brand-50 text-brand-700 md:bg-transparent md:underline md:underline-offset-4' => $isCurrent,
-                                                'text-gray-700 hover:bg-gray-50 hover:text-brand-700 md:hover:bg-transparent' => ! $isCurrent,
+                                                'block rounded-lg px-3 py-2 transition-colors',
+                                                'bg-brand-50 text-brand-700 font-semibold' => $isCurrent,
+                                                'text-gray-700 hover:bg-gray-50 hover:text-brand-700' => ! $isCurrent,
                                             ])
                                             @if ($isCurrent) aria-current="page" @endif
                                             @isset($link['dusk']) dusk="{{ $link['dusk'] }}" @endisset
                                         >
                                             {{ $link['label'] }}
-                                            @if (($link['badge'] ?? 0) > 0)
-                                                <span
-                                                    class="ms-1 inline-flex min-w-5 items-center justify-center rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-white"
-                                                    aria-label="{{ $link['badge'] }} notifikasi belum dibaca"
-                                                >{{ $link['badge'] > 99 ? '99+' : $link['badge'] }}</span>
-                                            @endif
                                         </a>
                                     </li>
                                 @endforeach
@@ -348,9 +348,9 @@
                                     <a
                                         href="{{ route('catalog.index') }}"
                                         @class([
-                                            'block rounded-md px-2 py-2 md:px-1 md:py-0.5',
-                                            'bg-brand-50 text-brand-700 md:bg-transparent md:underline md:underline-offset-4' => request()->routeIs('catalog.*'),
-                                            'text-gray-700 hover:bg-gray-50 hover:text-brand-700 md:hover:bg-transparent' => ! request()->routeIs('catalog.*'),
+                                            'block rounded-lg px-3 py-2 transition-colors',
+                                            'bg-brand-50 text-brand-700 font-semibold' => request()->routeIs('catalog.*'),
+                                            'text-gray-700 hover:bg-gray-50 hover:text-brand-700' => ! request()->routeIs('catalog.*'),
                                         ])
                                         @if (request()->routeIs('catalog.*')) aria-current="page" @endif
                                         dusk="nav-catalog"
@@ -362,9 +362,9 @@
                                     <a
                                         href="{{ route('reference-prices.index') }}"
                                         @class([
-                                            'block rounded-md px-2 py-2 md:px-1 md:py-0.5',
-                                            'bg-brand-50 text-brand-700 md:bg-transparent md:underline md:underline-offset-4' => request()->routeIs('reference-prices.*'),
-                                            'text-gray-700 hover:bg-gray-50 hover:text-brand-700 md:hover:bg-transparent' => ! request()->routeIs('reference-prices.*'),
+                                            'block rounded-lg px-3 py-2 transition-colors',
+                                            'bg-brand-50 text-brand-700 font-semibold' => request()->routeIs('reference-prices.*'),
+                                            'text-gray-700 hover:bg-gray-50 hover:text-brand-700' => ! request()->routeIs('reference-prices.*'),
                                         ])
                                         @if (request()->routeIs('reference-prices.*')) aria-current="page" @endif
                                         dusk="nav-reference-prices"
@@ -374,11 +374,25 @@
                                 </li>
                                 <li>
                                     <a
+                                        href="{{ route('guides.index') }}"
+                                        @class([
+                                            'block rounded-lg px-3 py-2 transition-colors',
+                                            'bg-brand-50 text-brand-700 font-semibold' => request()->routeIs('guides.*'),
+                                            'text-gray-700 hover:bg-gray-50 hover:text-brand-700' => ! request()->routeIs('guides.*'),
+                                        ])
+                                        @if (request()->routeIs('guides.*')) aria-current="page" @endif
+                                        dusk="nav-guides-public"
+                                    >
+                                        Panduan
+                                    </a>
+                                </li>
+                                <li>
+                                    <a
                                         href="{{ route('hubs.index') }}"
                                         @class([
-                                            'block rounded-md px-2 py-2 md:px-1 md:py-0.5',
-                                            'bg-brand-50 text-brand-700 md:bg-transparent md:underline md:underline-offset-4' => request()->routeIs('hubs.*'),
-                                            'text-gray-700 hover:bg-gray-50 hover:text-brand-700 md:hover:bg-transparent' => ! request()->routeIs('hubs.*'),
+                                            'block rounded-lg px-3 py-2 transition-colors',
+                                            'bg-brand-50 text-brand-700 font-semibold' => request()->routeIs('hubs.*'),
+                                            'text-gray-700 hover:bg-gray-50 hover:text-brand-700' => ! request()->routeIs('hubs.*'),
                                         ])
                                         @if (request()->routeIs('hubs.*')) aria-current="page" @endif
                                         dusk="nav-hubs-directory"
@@ -390,7 +404,31 @@
                         </ul>
 
                         @auth
-                            <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3 text-sm md:ms-auto md:mt-0 md:justify-start md:border-t-0 md:pt-0">
+                            <div class="mt-2 flex flex-col gap-1 border-t border-gray-100 pt-2 text-sm font-medium lg:ms-auto lg:mt-0 lg:flex-row lg:items-center lg:border-0 lg:pt-0">
+                                @foreach ($actions as $action)
+                                    @php($current = request()->routeIs($action['active']))
+                                    <a href="{{ route($action['route']) }}" title="{{ $action['label'] }}"
+                                        dusk="{{ $action['dusk'] }}"
+                                        @if ($current) aria-current="page" @endif
+                                        @class([
+                                            'relative flex items-center gap-3 rounded-lg px-3 py-2 lg:size-10 lg:justify-center lg:p-0',
+                                            'bg-brand-50 text-brand-700' => $current,
+                                            'text-gray-700 hover:bg-gray-50 hover:text-brand-700' => ! $current,
+                                        ])>
+                                        <svg class="size-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                                            @if ($action['route'] === 'cart.index')
+                                                <path d="M2 3h3l3 13h11l3-9H6M10 20a1 1 0 1 1-2 0 1 1 0 0 1 2 0m10 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/>
+                                            @else
+                                                <path d="M18 9a6 6 0 0 0-12 0c0 5-3 6-3 8h18c0-2-3-3-3-8M10 20a2.4 2.4 0 0 0 4 0"/>
+                                            @endif
+                                        </svg>
+                                        <span class="lg:sr-only">{{ $action['label'] }}</span>
+                                        @if (($action['badge'] ?? 0) > 0)
+                                            <span class="rounded-full bg-brand-700 px-1.5 text-xs text-white lg:absolute lg:-top-1 lg:-right-1"
+                                                aria-label="{{ $action['badge'] }} notifikasi belum dibaca">{{ $action['badge'] > 99 ? '99+' : $action['badge'] }}</span>
+                                        @endif
+                                    </a>
+                                @endforeach
                                 @if ($isAdmin)
                                     <a
                                         href="{{ route('admin.dashboard') }}"
@@ -407,22 +445,31 @@
                                     </a>
                                 @endif
 
-                                <span class="max-w-40 truncate text-gray-700" dusk="nav-user-name">{{ $user->name }}</span>
-
-                                {{-- Logout hanya lewat POST + CSRF --}}
-                                <form method="POST" action="{{ route('logout') }}" data-submit-once>
-                                    @csrf
-                                    <button
-                                        type="submit"
-                                        class="rounded-md border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-                                        dusk="logout-button"
-                                    >
-                                        Keluar
-                                    </button>
-                                </form>
+                                <details data-account-menu class="group relative mt-2 border-t border-gray-100 pt-2 lg:mt-0 lg:ms-3 lg:border-t-0 lg:border-s lg:ps-4 lg:pt-0">
+                                    <summary dusk="nav-account" class="flex cursor-pointer list-none items-center gap-2 rounded-full p-1 pe-3 text-gray-800 hover:bg-gray-50 group-open:bg-brand-50 [&::-webkit-details-marker]:hidden">
+                                        <span aria-hidden="true" class="grid size-8 place-items-center rounded-full bg-brand-100 font-semibold text-brand-800">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
+                                        <span class="max-w-40 truncate lg:max-w-24" dusk="nav-user-name">{{ $user->name }}</span>
+                                        <svg class="ms-auto size-4 text-gray-500 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+                                    </summary>
+                                    <div class="mt-2 bg-white p-2 lg:absolute lg:right-0 lg:z-50 lg:w-64 lg:rounded-xl lg:border lg:border-gray-200 lg:shadow-lg">
+                                        @foreach ($accountLinks as $link)
+                                            @php($current = request()->routeIs($link['active']))
+                                            <a href="{{ route($link['route']) }}"
+                                                @isset($link['dusk']) dusk="{{ $link['dusk'] }}" @endisset
+                                                @if ($current) aria-current="page" @endif
+                                                class="block rounded-lg px-3 py-2.5 {{ $current ? 'bg-brand-50 text-brand-700' : 'text-gray-700 hover:bg-gray-50' }}">
+                                                {{ $link['label'] }}
+                                            </a>
+                                        @endforeach
+                                        <form method="POST" action="{{ route('logout') }}" data-submit-once class="mt-1 border-t border-gray-100 pt-1">
+                                            @csrf
+                                            <button type="submit" dusk="logout-button" class="w-full rounded-lg px-3 py-2.5 text-start text-red-700 hover:bg-red-50 disabled:opacity-60">Keluar</button>
+                                        </form>
+                                    </div>
+                                </details>
                             </div>
                         @else
-                            <div class="mt-3 flex items-center gap-3 border-t border-gray-100 pt-3 text-sm md:ms-auto md:mt-0 md:border-t-0 md:pt-0">
+                            <div class="mt-3 flex items-center gap-3 border-t border-gray-100 pt-3 text-sm lg:ms-auto lg:mt-0 lg:border-t-0 lg:pt-0">
                                 <a href="{{ route('login') }}" class="font-medium text-gray-700 hover:text-brand-700">
                                     Masuk
                                 </a>

@@ -181,6 +181,14 @@
                         </div>
                     </div>
 
+                    <!-- Harga acuan material (FR-008), khusus Material Daur Ulang -->
+                    <div id="info-harga-acuan" data-khusus="RECYCLABLE" data-url="{{ route('listings.reference-price') }}" @if (! $daurUlang) hidden @endif
+                         class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900" aria-live="polite">
+                        <p class="font-bold">Harga acuan material</p>
+                        <p id="harga-acuan-teks" class="mt-0.5">Pilih jenis material dan wilayah untuk melihat harga acuan.</p>
+                        <p class="mt-0.5 text-[11px] text-amber-800">Hanya sebagai pembanding. Harga jual tetap kamu tentukan sendiri.</p>
+                    </div>
+
                     <!-- Wilayah -->
                     <div>
                         <label for="wilayah_id" class="{{ $kelasLabel }}">Wilayah</label>
@@ -199,6 +207,28 @@
                         <select name="hub_id" id="hub_id" class="{{ $kelas('hub_id') }}">
                             <option value="">Pilih Hub dengan keanggotaan aktif</option>
                         </select>
+                        <div
+                            id="hub-membership-notice"
+                            dusk="hub-membership-notice"
+                            @if ($hubs->isNotEmpty()) hidden @endif
+                            class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800"
+                            aria-live="polite"
+                        >
+                            <span id="hub-membership-notice-text">
+                                @if ($hubs->isEmpty() && ! empty($pendingHubRegionIds))
+                                    Pengajuan keanggotaan Hub Anda masih menunggu persetujuan pengelola Hub.
+                                @elseif ($hubs->isEmpty())
+                                    Anda belum memiliki keanggotaan Hub yang disetujui untuk membuat listing.
+                                @endif
+                            </span>
+                            <a
+                                id="hub-membership-notice-link"
+                                href="{{ route('hub-memberships.index') }}"
+                                class="ms-1 font-bold text-brand-700 underline"
+                            >
+                                {{ ! empty($pendingHubRegionIds) ? 'Cek status Keanggotaan Hub' : 'Ajukan Keanggotaan Hub' }}
+                            </a>.
+                        </div>
                         @error('hub_id') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
                     </div>
 
@@ -219,7 +249,7 @@
                             <div class="mb-3 flex flex-wrap gap-3">
                                 @foreach ($listing->images as $img)
                                     <div class="h-20 w-20 overflow-hidden rounded-lg border border-gray-200">
-                                        <img src="{{ Storage::url($img->path_foto) }}" alt="" class="h-full w-full object-cover">
+                                        <img src="{{ $img->url }}" alt="" class="h-full w-full object-cover">
                                     </div>
                                 @endforeach
                             </div>
@@ -273,7 +303,7 @@
 
                 <h3 class="text-sm font-bold text-gray-900">Harga acuan material</h3>
                 <p class="mt-1 text-xs text-gray-500">Harga acuan hanya sebagai pembanding. Harga jual tetap ditentukan oleh penjual.</p>
-                <a href="{{ route('reference-prices.index') }}" class="mt-3 inline-block rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-bold text-brand-700 shadow-sm hover:bg-gray-50">Lihat Harga Acuan</a>
+                <a href="{{ route('reference-prices.index') }}" target="_blank" rel="noopener" class="mt-3 inline-block rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-bold text-brand-700 shadow-sm hover:bg-gray-50">Lihat Harga Acuan</a>
             </aside>
         </div>
     </form>
@@ -353,11 +383,25 @@
 
             // 2. FILTER HUB BERDASARKAN WILAYAH
             const allHubs = @json($hubs);
+            const pendingHubRegionIds = @json($pendingHubRegionIds ?? []).map(String);
+            const activeHubRegionIds = @json($activeHubRegionIds ?? []).map(String);
             const oldHubId = @json((string) old('hub_id', $listing?->hub_id ?? ''));
 
             const wilayahSelect = document.getElementById('wilayah_id');
             const hubSelect = document.getElementById('hub_id');
+            const hubNotice = document.getElementById('hub-membership-notice');
+            const hubNoticeText = document.getElementById('hub-membership-notice-text');
+            const hubNoticeLink = document.getElementById('hub-membership-notice-link');
             const PLACEHOLDER_HUB = 'Pilih Hub dengan keanggotaan aktif';
+
+            function updateHubNotice(visible, message = '', linkLabel = 'Kelola Keanggotaan Hub') {
+                if (!hubNotice || !hubNoticeText || !hubNoticeLink) return;
+                hubNotice.hidden = !visible;
+                if (visible) {
+                    hubNoticeText.textContent = message;
+                    hubNoticeLink.textContent = linkLabel;
+                }
+            }
 
             function renderHubs() {
                 const regionId = wilayahSelect.value;
@@ -365,19 +409,54 @@
                 hubSelect.innerHTML = '';
 
                 if (!regionId) {
-                    hubSelect.add(new Option(PLACEHOLDER_HUB, ''));
+                    hubSelect.add(new Option(allHubs.length > 0 ? 'Pilih wilayah terlebih dahulu' : PLACEHOLDER_HUB, ''));
                     hubSelect.disabled = true;
+
+                    if (allHubs.length === 0) {
+                        const hasPending = pendingHubRegionIds.length > 0;
+                        updateHubNotice(
+                            true,
+                            hasPending
+                                ? 'Pengajuan keanggotaan Hub Anda masih menunggu persetujuan pengelola Hub.'
+                                : 'Anda belum memiliki keanggotaan Hub yang disetujui untuk membuat listing.',
+                            hasPending ? 'Cek status Keanggotaan Hub' : 'Ajukan Keanggotaan Hub'
+                        );
+                    } else {
+                        updateHubNotice(false);
+                    }
                     return;
                 }
 
                 const filtered = allHubs.filter(h => String(h.region_id) === regionId);
 
                 if (filtered.length === 0) {
-                    hubSelect.add(new Option('Belum ada hub di wilayah ini', ''));
+                    if (pendingHubRegionIds.includes(regionId)) {
+                        hubSelect.add(new Option('Keanggotaan Hub di wilayah ini masih menunggu persetujuan', ''));
+                        updateHubNotice(
+                            true,
+                            'Pengajuan keanggotaan Hub Anda di wilayah ini masih menunggu persetujuan pengelola Hub.',
+                            'Cek status Keanggotaan Hub'
+                        );
+                    } else if (activeHubRegionIds.includes(regionId)) {
+                        hubSelect.add(new Option('Belum bergabung dengan Hub di wilayah ini', ''));
+                        updateHubNotice(
+                            true,
+                            'Ada Hub aktif di wilayah ini, tetapi Anda belum memiliki keanggotaan yang disetujui.',
+                            'Ajukan Keanggotaan Hub'
+                        );
+                    } else {
+                        hubSelect.add(new Option('Belum ada Hub aktif di wilayah ini', ''));
+                        updateHubNotice(
+                            true,
+                            'Belum ada Hub aktif di wilayah ini. Anda dapat memilih wilayah lain atau melihat Hub yang tersedia.',
+                            'Lihat Keanggotaan Hub'
+                        );
+                    }
                     hubSelect.disabled = true;
                     return;
                 }
 
+                updateHubNotice(false);
                 hubSelect.disabled = false;
                 hubSelect.add(new Option(PLACEHOLDER_HUB, ''));
                 filtered.forEach(h => {
@@ -436,10 +515,79 @@
                 // Produk Upcycle: Kategori dan Kondisi berdampingan.
                 document.getElementById('blok-kategori-kondisi').classList.toggle('sm:grid-cols-2', tipe === 'UPCYCLE');
 
+                muatHargaAcuan();
                 renderKategori(tipe);
             }
 
             radios.forEach(r => r.addEventListener('change', () => terapkanTipe(r.value)));
+                        // 5. HARGA ACUAN MATERIAL (FR-008): tampil saat material dan wilayah dipilih
+            const infoAcuan = document.getElementById('info-harga-acuan');
+            const teksAcuan = document.getElementById('harga-acuan-teks');
+            const materialSelect = document.getElementById('material_id');
+            const beratInput = document.getElementById('berat_per_lot');
+            let permintaanAcuan = null;
+            let hargaAcuanTerakhir = null;
+
+            function formatRupiah(angka) {
+                return 'Rp' + Math.round(angka).toLocaleString('id-ID');
+            }
+
+            function tampilkanHargaAcuan() {
+                if (!hargaAcuanTerakhir) return;
+
+                const data = hargaAcuanTerakhir;
+                const berat = parseFloat(beratInput.value);
+                let teks = `${data.material} (${data.region}): ${data.price_label}`;
+
+                if (berat > 0) {
+                    teks += ` · setara ${formatRupiah(data.price_per_kg * berat)} per lot ${berat} kg`;
+                }
+
+                teksAcuan.textContent = `${teks}. Berlaku sejak ${data.effective_date} · Sumber: ${data.source}.`;
+            }
+
+            async function muatHargaAcuan() {
+                if (!infoAcuan || infoAcuan.hidden) return;
+
+                hargaAcuanTerakhir = null;
+
+                if (!materialSelect.value || !wilayahSelect.value) {
+                    teksAcuan.textContent = 'Pilih jenis material dan wilayah untuk melihat harga acuan.';
+                    return;
+                }
+
+                permintaanAcuan?.abort();
+                permintaanAcuan = new AbortController();
+                teksAcuan.textContent = 'Memuat harga acuan...';
+
+                try {
+                    const url = new URL(infoAcuan.dataset.url, window.location.origin);
+                    url.searchParams.set('material_id', materialSelect.value);
+                    url.searchParams.set('wilayah_id', wilayahSelect.value);
+
+                    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: permintaanAcuan.signal });
+                    if (!res.ok) throw new Error('gagal');
+
+                    const data = await res.json();
+
+                    if (!data.available) {
+                        teksAcuan.textContent = data.message;
+                        return;
+                    }
+
+                    hargaAcuanTerakhir = data;
+                    tampilkanHargaAcuan();
+                } catch (e) {
+                    if (e.name !== 'AbortError') {
+                        teksAcuan.textContent = 'Harga acuan belum bisa dimuat. Coba lagi nanti.';
+                    }
+                }
+            }
+
+            materialSelect.addEventListener('change', muatHargaAcuan);
+            wilayahSelect.addEventListener('change', muatHargaAcuan);
+            beratInput.addEventListener('input', tampilkanHargaAcuan);
+            muatHargaAcuan();
         });
     </script>
 </x-layouts.app>

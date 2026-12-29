@@ -81,6 +81,7 @@ class CatalogDemoSeeder extends Seeder
                     'price' => $harga,
                     'stock' => $stok,
                     'sale_unit' => $satuan,
+                    'weight_per_lot_kg' => $tipe === ListingType::Recyclable ? self::BERAT_PER_LOT[$judul] ?? null : null,
                     'description' => $deskripsi,
                     'item_condition' => $kondisi?->value,
                     'hub_id' => $hub?->id,
@@ -90,18 +91,24 @@ class CatalogDemoSeeder extends Seeder
                 ]
             );
         }
+        CatalogDemoPhotos::attachMissing();
     }
 
     /** Kategori aktif untuk tipe listing, dicocokkan lewat slug; cadangan: kategori pertama yang berlaku. */
     private function kategori(ListingType $tipe, string $slug): ?Category
     {
-        $query = fn () => Category::active()->forListingType($tipe)->orderBy('name');
+        $query = fn () => Category::query()->active()->forListingType($tipe)->orderBy('name');
 
         return $query()->where('slug', $slug)->first() ?? $query()->first();
     }
 
     private function material(string $nama): ?Material
     {
-        return Material::active()->where('name', $nama)->first();
+        return Material::query()->active()->where('name', $nama)->first();
     }
+
+    private const BERAT_PER_LOT = [
+        'Botol PET Terpilah (lot 25 kg)' => 25,
+        'Kardus Bekas Bersih (lot 50 kg)' => 50,
+    ];
 }

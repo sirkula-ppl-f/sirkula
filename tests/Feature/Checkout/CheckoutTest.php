@@ -5,10 +5,12 @@ namespace Tests\Feature\Checkout;
 use App\Enums\ListingType;
 use App\Models\CartItem;
 use App\Models\Listing;
+use App\Models\Material;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\CheckoutService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -100,6 +102,48 @@ class CheckoutTest extends TestCase
         ]);
     }
 
+    public function test_checkout_menyimpan_snapshot_berat_material_recyclable(): void
+    {
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+
+        $material = Material::factory()->create();
+
+        $listing = Listing::factory()->create([
+            'user_id' => $seller->id,
+            'listing_type' => ListingType::Recyclable->value,
+            'sale_unit' => 'LOT',
+            'material_id' => $material->id,
+            'weight_per_lot_kg' => 25,
+            'price' => 112500,
+            'stock' => 3,
+        ]);
+
+        CartItem::query()->create([
+            'user_id' => $buyer->id,
+            'listing_id' => $listing->id,
+            'quantity' => 2,
+            'price_seen' => 112500,
+        ]);
+
+        $service = app(CheckoutService::class);
+        $preview = $service->preview($buyer, $seller->id);
+
+        $order = $service->checkout(
+            $buyer,
+            $seller->id,
+            'checkout-recyclable-weight-001',
+            $preview['preview_hash']
+        );
+
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'listing_id' => $listing->id,
+            'type_snapshot' => ListingType::Recyclable->value,
+            'weight_per_unit_snapshot' => '25.00',
+        ]);
+    }
+
     public function test_checkout_rejects_insufficient_stock(): void
     {
         $buyer = User::factory()->create();
@@ -122,7 +166,6 @@ class CheckoutTest extends TestCase
         $service = app(CheckoutService::class);
         $preview = $service->preview($buyer, $seller->id);
 
-        // Simulasi stok berubah setelah buyer membuka preview.
         $listing->update(['stock' => 1]);
 
         try {
@@ -222,7 +265,6 @@ class CheckoutTest extends TestCase
         $this->assertSame(25000, $preview['items'][0]['price_seen']);
         $this->assertSame(90000, $preview['items'][0]['unit_price']);
 
-        // Harga berubah lagi setelah preview dibuka.
         $listing->update(['price' => 95000]);
 
         try {
@@ -253,7 +295,6 @@ class CheckoutTest extends TestCase
             'price' => 95000,
         ]);
 
-        // Buyer membuka preview terbaru dan mengonfirmasi harga baru.
         $freshPreview = $service->preview($buyer, $seller->id);
 
         $order = $service->checkout(
@@ -303,7 +344,6 @@ class CheckoutTest extends TestCase
             $firstPreview['preview_hash']
         );
 
-        // Isi keranjang berubah setelah order pertama dibuat.
         $secondListing = Listing::factory()->create([
             'user_id' => $seller->id,
             'listing_type' => ListingType::Preloved->value,
@@ -544,5 +584,192 @@ class CheckoutTest extends TestCase
             'listing_id' => $listing->id,
             'quantity' => 2,
         ]);
+    }
+
+    public function test_checkout_mengarahkan_ke_keranjang_jika_stok_berubah_setelah_preview(): void
+    {
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+
+        $listing = Listing::factory()->create([
+            'user_id' => $seller->id,
+            'listing_type' => ListingType::Preloved->value,
+            'price' => 25000,
+            'stock' => 10,
+        ]);
+
+        CartItem::query()->create([
+            'user_id' => $buyer->id,
+            'listing_id' => $listing->id,
+            'quantity' => 2,
+            'price_seen' => 25000,
+        ]);
+
+        $checkoutUrl = route('checkout.create', [
+            'seller' => $seller->id,
+        ]);
+
+        $preview = app(CheckoutService::class)->preview(
+            $buyer,
+            $seller->id
+        );
+
+        $this->actingAs($buyer)
+            ->get($checkoutUrl)
+            ->assertOk();
+
+        // Stok berubah setelah buyer membuka halaman checkout.
+        $listing->update(['stock' => 1]);
+
+        // Checkout dengan preview lama harus ditolak.
+        $this->from($checkoutUrl)
+            ->post(route('checkout.store', [
+                'seller' => $seller->id,
+            ]), [
+                'checkout_key' => 'checkout-stale-stock-001',
+                'preview_hash' => $preview['preview_hash'],
+            ])
+            ->assertRedirect($checkoutUrl)
+            ->assertSessionHasErrors('cart');
+
+        // Membuka checkout kembali harus mengarah ke keranjang.
+        $this->get($checkoutUrl)
+            ->assertRedirect(route('cart.index'))
+            ->assertSessionHasErrors('cart');
+
+        $this->assertDatabaseCount('orders', 0);
+
+        $this->assertDatabaseHas('listings', [
+            'id' => $listing->id,
+            'stock' => 1,
+        ]);
+    }
+
+    public function test_dua_buyer_tidak_bisa_membeli_stok_terakhir_yang_sama(): void
+    {
+        $buyerPertama = User::factory()->create();
+        $buyerKedua = User::factory()->create();
+        $seller = User::factory()->create();
+
+        $listing = Listing::factory()->create([
+            'user_id' => $seller->id,
+            'listing_type' => ListingType::Preloved->value,
+            'price' => 25000,
+            'stock' => 1,
+        ]);
+
+        foreach ([$buyerPertama, $buyerKedua] as $buyer) {
+            CartItem::query()->create([
+                'user_id' => $buyer->id,
+                'listing_id' => $listing->id,
+                'quantity' => 1,
+                'price_seen' => 25000,
+            ]);
+        }
+
+        $service = app(CheckoutService::class);
+
+        $previewPertama = $service->preview(
+            $buyerPertama,
+            $seller->id
+        );
+
+        $previewKedua = $service->preview(
+            $buyerKedua,
+            $seller->id
+        );
+
+        $order = $service->checkout(
+            $buyerPertama,
+            $seller->id,
+            'checkout-last-stock-buyer-001',
+            $previewPertama['preview_hash']
+        );
+
+        $this->assertSame(
+            Order::STATUS_PENDING_PAYMENT,
+            $order->status
+        );
+
+        try {
+            $service->checkout(
+                $buyerKedua,
+                $seller->id,
+                'checkout-last-stock-buyer-002',
+                $previewKedua['preview_hash']
+            );
+
+            $this->fail('Buyer kedua seharusnya tidak bisa membeli stok yang sudah habis.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('cart', $exception->errors());
+        }
+
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('order_items', 1);
+
+        $this->assertDatabaseHas('listings', [
+            'id' => $listing->id,
+            'stock' => 0,
+        ]);
+
+        $this->assertDatabaseHas('cart_items', [
+            'user_id' => $buyerKedua->id,
+            'listing_id' => $listing->id,
+            'quantity' => 1,
+        ]);
+    }
+
+    public function test_checkout_dibatasi_maksimal_30_request_per_menit(): void
+    {
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+
+        $limiterKey = 'checkout|'.$buyer->getAuthIdentifier();
+
+        RateLimiter::clear($limiterKey);
+
+        $url = route('checkout.create', ['seller' => $seller->id]);
+
+        $this->actingAs($buyer);
+
+        // Tiga puluh request pertama mencapai controller.
+        for ($i = 0; $i < 30; $i++) {
+            $this->get($url)->assertRedirect(route('cart.index'));
+        }
+
+        // Request ke-31 ditolak oleh rate limiter.
+        $this->get($url)->assertTooManyRequests();
+    }
+
+    public function test_keranjang_menampilkan_pesan_error_ketika_redirect_dari_checkout(): void
+    {
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+
+        $listing = Listing::factory()->create([
+            'user_id' => $seller->id,
+            'listing_type' => ListingType::Preloved->value,
+            'title' => 'Kipas Uji',
+            'price' => 50000,
+            'stock' => 1,
+        ]);
+
+        CartItem::query()->create([
+            'user_id' => $buyer->id,
+            'listing_id' => $listing->id,
+            'quantity' => 1,
+            'price_seen' => 50000,
+        ]);
+
+        // Stok habis sebelum checkout dibuka.
+        $listing->update(['stock' => 0]);
+
+        $this->actingAs($buyer)
+            ->followingRedirects()
+            ->from(route('cart.index'))
+            ->get(route('checkout.create', ['seller' => $seller->id]))
+            ->assertOk()
+            ->assertSee('dusk="cart-errors"', false)
+            ->assertSee('Kipas Uji');
     }
 }
