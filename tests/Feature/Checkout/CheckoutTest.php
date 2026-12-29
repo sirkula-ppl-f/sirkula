@@ -719,7 +719,7 @@ class CheckoutTest extends TestCase
         ]);
     }
 
-    public function test_checkout_dibatasi_maksimal_10_request_per_menit(): void
+    public function test_checkout_dibatasi_maksimal_30_request_per_menit(): void
     {
         $buyer = User::factory()->create();
         $seller = User::factory()->create();
@@ -732,12 +732,12 @@ class CheckoutTest extends TestCase
 
         $this->actingAs($buyer);
 
-        // Sepuluh request pertama mencapai controller.
-        for ($i = 0; $i < 10; $i++) {
+        // Tiga puluh request pertama mencapai controller.
+        for ($i = 0; $i < 30; $i++) {
             $this->get($url)->assertRedirect(route('cart.index'));
         }
 
-        // Request ke-11 ditolak oleh rate limiter.
+        // Request ke-31 ditolak oleh rate limiter.
         $this->get($url)->assertTooManyRequests();
     }
 }
