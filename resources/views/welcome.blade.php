@@ -264,8 +264,7 @@
                         <img
                             src="{{ asset($pillar['image']) }}"
                             alt=""
-                            loading="lazy"
-                            class="aspect-16/10 w-full object-cover"
+                            class="aspect-16/10 w-full bg-[#f7faf7] object-cover"
                         >
                         <div class="flex-1 p-5">
                             <h3 class="inline-block rounded-md px-2.5 py-1 text-sm font-bold {{ $pillar['badge_bg'] }}">
@@ -359,7 +358,7 @@
                             src="{{ asset($item['image']) }}"
                             alt="{{ $item['title'] }}"
                             loading="lazy"
-                            class="aspect-4/3 w-full object-cover"
+                            class="aspect-4/3 w-full bg-[#f7faf7] object-cover"
                         >
 
                         <div class="flex flex-1 flex-col gap-2 p-3.5">

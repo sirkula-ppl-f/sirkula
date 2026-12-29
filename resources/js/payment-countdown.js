@@ -49,5 +49,4 @@ export function initPaymentCountdown() {
     window.addEventListener('pageshow', tick);
     tick();
     timer = setInterval(tick, 1000);
-    window.addEventListener('pageshow', tick);
 }

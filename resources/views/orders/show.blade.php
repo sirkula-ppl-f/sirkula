@@ -137,7 +137,43 @@
             </div>
         @endif
 
+        @if ($errors->has('order'))
+            <div class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert" dusk="cancel-order-error">
+                {{ $errors->first('order') }}
+            </div>
+        @endif
+
+        @if (session('status'))
+            <div class="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700" role="status" dusk="cancel-order-success">
+                {{ session('status') }}
+            </div>
+        @endif
+
         <div class="mt-5 flex flex-wrap gap-3">
+            @if (
+                $isBuyer
+                && $order->status === \App\Models\Order::STATUS_PENDING_PAYMENT
+                && !in_array($order->payment?->status, [
+                    \App\Enums\PaymentStatus::Pending,
+                    \App\Enums\PaymentStatus::Unknown,
+                ], true)
+            )
+                <form
+                    method="POST"
+                    action="{{ route('orders.cancel', $order) }}"
+                    onsubmit="return confirm('Yakin ingin membatalkan pesanan ini?')"
+                >
+                    @csrf
+                    <button
+                        type="submit"
+                        class="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+                        dusk="cancel-order"
+                    >
+                        Batalkan Pesanan
+                    </button>
+                </form>
+            @endif
+
             @if ($isBuyer && $order->isPayable())
                 <a
                     href="{{ route('payments.show', $order->id) }}"

@@ -78,7 +78,12 @@ class AdminMonitoringService
         return Hub::query()
             ->orderBy('name')
             ->orderBy('id')
-            ->pluck('name', 'id')
+            ->get(['id', 'name', 'status'])
+            ->mapWithKeys(fn (Hub $hub) => [
+                $hub->id => $hub->status === 'ACTIVE'
+                    ? $hub->name
+                    : "{$hub->name} (diarsipkan)",
+            ])
             ->all();
     }
 

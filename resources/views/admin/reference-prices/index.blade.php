@@ -80,35 +80,35 @@
 
             <thead class="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
                 <tr>
-                    <th scope="col" class="px-4 py-3">{{ $columns['material'] }}</th>
-                    <th scope="col" class="px-4 py-3">{{ $columns['region'] }}</th>
-                    <th scope="col" class="px-4 py-3 text-right">{{ $columns['price'] }}</th>
-                    <th scope="col" class="px-4 py-3">{{ $columns['effective_date'] }}</th>
-                    <th scope="col" class="px-4 py-3">{{ $columns['status'] }}</th>
-                    <th scope="col" class="px-4 py-3">{{ $columns['source'] }}</th>
-                    <th scope="col" class="px-4 py-3">{{ $columns['publisher'] }}</th>
-                    <th scope="col" class="px-4 py-3">{{ $columns['published_at'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['material'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['region'] }}</th>
+                    <th scope="col" class="px-3 py-3 text-right">{{ $columns['price'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['effective_date'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['status'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['source'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['publisher'] }}</th>
+                    <th scope="col" class="px-3 py-3">{{ $columns['published_at'] }}</th>
                 </tr>
             </thead>
 
             <tbody class="divide-y divide-gray-200">
                 @forelse ($prices as $price)
                     <tr dusk="reference-price-row-{{ $price->id }}">
-                        <th scope="row" class="px-4 py-3 text-left font-medium text-gray-900">
+                        <th scope="row" class="px-3 py-3 text-left font-medium text-gray-900">
                             {{ $price->material->name }}
                             @unless ($price->material->is_active)
                                 <x-status-badge :active="false" class="ms-1" />
                             @endunless
                         </th>
-                        <td class="px-4 py-3 text-gray-800">{{ $price->region->name }}</td>
-                        <td class="whitespace-nowrap px-4 py-3 text-right font-semibold text-gray-900">{{ IndonesianFormat::pricePerKg($price->price_per_kg) }}</td>
-                        <td class="whitespace-nowrap px-4 py-3 text-gray-800">{{ IndonesianFormat::date($price->effective_date) }}</td>
-                        <td class="px-4 py-3">
+                        <td class="px-3 py-3 text-gray-800">{{ $price->region->name }}</td>
+                        <td class="whitespace-nowrap px-3 py-3 text-right font-semibold text-gray-900">{{ IndonesianFormat::pricePerKg($price->price_per_kg) }}</td>
+                        <td class="whitespace-nowrap px-3 py-3 text-gray-800">{{ IndonesianFormat::date($price->effective_date) }}</td>
+                        <td class="px-3 py-3">
                             <x-reference-price.status-badge :status="$price->statusOn($today)" />
                         </td>
-                        <td class="min-w-48 max-w-xs px-4 py-3 wrap-break-word text-gray-800">{{ $price->source }}</td>
-                        <td class="px-4 py-3 text-gray-800">{{ $price->publisher->name }}</td>
-                        <td class="whitespace-nowrap px-4 py-3 text-gray-800">{{ IndonesianFormat::dateTimeWib($price->created_at) }}</td>
+                        <td class="min-w-36 max-w-xs px-3 py-3 wrap-break-word text-gray-800">{{ $price->source }}</td>
+                        <td class="px-3 py-3 text-gray-800">{{ $price->publisher->name }}</td>
+                        <td class="whitespace-nowrap px-3 py-3 text-gray-800">{{ IndonesianFormat::dateTimeWib($price->created_at) }}</td>
                     </tr>
                 @empty
                     <tr>

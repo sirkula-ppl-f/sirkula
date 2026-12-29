@@ -209,4 +209,28 @@ class GuideAdminTest extends TestCase
 
         $this->assertSame($denganDuaPanduan, $this->jumlahQuery($url), 'Jumlah query halaman daftar harus sama untuk 2 dan 15 panduan.');
     }
+
+    public function test_halaman_panduan_menampilkan_judul_halaman_spesifik(): void
+    {
+        $guide = Guide::factory()->forPlacements('dashboard')->create();
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.guides.index'))
+            ->assertOk()
+            ->assertSee('<title>Panduan dan Edukasi · Sirkula</title>', false);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.guides.create'))
+            ->assertOk()
+            ->assertSee('<title>Buat panduan · Sirkula</title>', false);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.guides.edit', $guide))
+            ->assertOk()
+            ->assertSee('<title>Ubah panduan · Sirkula</title>', false);
+
+        $this->get(route('guides.index'))
+            ->assertOk()
+            ->assertSee('<title>Panduan dan Edukasi · Sirkula</title>', false);
+    }
 }

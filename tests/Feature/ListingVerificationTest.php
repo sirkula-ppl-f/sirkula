@@ -208,6 +208,7 @@ class ListingVerificationTest extends TestCase
         $this->actingAs($admin)
             ->get(route('manager.listing-verification.index'))
             ->assertOk()
+            ->assertSee('dusk="admin-sidebar"', false)
             ->assertSee($this->listing->title)
             ->assertSee($otherListing->title);
 
