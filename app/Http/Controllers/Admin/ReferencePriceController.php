@@ -77,7 +77,7 @@ class ReferencePriceController extends Controller
     public function store(StoreReferencePriceRequest $request): RedirectResponse
     {
         $price = $this->prices->publish($request->validated(), $request->user());
-        $price->load(['material', 'region']);
+        $price->loadMissing(['material', 'region']);
 
         $key = $price->effective_date->greaterThan($this->prices->today())
             ? ReferencePriceStatus::Scheduled->value

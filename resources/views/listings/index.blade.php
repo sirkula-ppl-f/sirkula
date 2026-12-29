@@ -11,7 +11,7 @@
     </div>
 
     <div class="my-5 flex flex-wrap gap-2 text-sm font-semibold">
-        @foreach (['' => 'Semua', 'draf' => 'Draf', 'menunggu' => 'Menunggu Verifikasi', 'tayang' => 'Tayang', 'ditolak' => 'Ditolak', 'arsip' => 'Diarsipkan'] as $key => $label)
+        @foreach (['' => 'Semua', 'draf' => 'Draf', 'menunggu' => 'Menunggu Verifikasi', 'tayang' => 'Tayang', 'nonaktif' => 'Dinonaktifkan Admin', 'ditolak' => 'Ditolak', 'arsip' => 'Diarsipkan'] as $key => $label)
             <a href="{{ route('listings.index', $key ? ['status' => $key] : []) }}"
                @class(['rounded-full border px-4 py-2', 'bg-brand-700 text-white' => $filter === $key, 'bg-white' => $filter !== $key])>
                 {{ $label }} ({{ $key ? $jumlah->get($key, 0) : $total }})
@@ -32,6 +32,7 @@
                         'draf' => ['DRAF', 'bg-gray-100 text-gray-600'],
                         'menunggu' => ['MENUNGGU VERIFIKASI', 'bg-amber-50 text-amber-700'],
                         'tayang' => ['TAYANG', 'bg-brand-50 text-brand-700'],
+                        'nonaktif' => ['DINONAKTIFKAN ADMIN', 'bg-red-50 text-red-700'],
                         'ditolak' => ['DITOLAK', 'bg-red-50 text-red-700'],
                         'arsip' => ['DIARSIPKAN', 'bg-gray-100 text-gray-600'],
                     ][$listing->tab];
@@ -45,15 +46,19 @@
                             @php($alasanTolak = $listing->reviews->first(fn ($r) => $r->action === \App\Enums\ListingVerificationAction::Reject)?->reason)
                             <p class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-red-700" dusk="alasan-tolak">Ditolak pengelola hub.@if ($alasanTolak) Alasan: {{ $alasanTolak }}@endif Perbaiki lalu ajukan ulang.</p>
                         @endif
+                        {{-- PBI-06: alasan moderasi hanya untuk admin, jadi penjual hanya melihat keterangan umum. --}}
+                        @if ($listing->moderation_status === \App\Enums\ListingModerationStatus::Hidden)
+                            <p class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-red-700" dusk="listing-nonaktif-admin">Listing ini dinonaktifkan admin dan tidak tampil di katalog.@if ($listing->tab !== 'arsip') Mengubah listing tidak otomatis menampilkannya lagi.@endif</p>
+                        @endif
                     </td>
                     <td class="px-5 py-4">{{ \App\Enums\ListingType::tryFrom((string) $listing->listing_type)?->label() ?? '-' }}</td>
                     <td class="px-5 py-4"><span class="rounded-md px-2 py-1 text-xs font-bold {{ $warna }}">{{ $status }}</span></td>
                     <td class="px-5 py-4 text-gray-500">{{ $listing->updated_at->locale('id')->translatedFormat('d M Y') }}</td>
                     <td class="px-5 py-4">
                         <div class="flex gap-2">
-                            @if (in_array($listing->tab, ['tayang', 'draf', 'ditolak']))
+                            @if (in_array($listing->tab, ['tayang', 'nonaktif', 'draf', 'ditolak']))
                                 <a href="{{ route('listings.edit', $listing) }}" class="{{ $tombol }}">
-                                    {{ ['tayang' => 'Ubah', 'draf' => 'Lanjutkan Edit', 'ditolak' => 'Perbaiki & Ajukan Ulang'][$listing->tab] }}
+                                    {{ ['tayang' => 'Ubah', 'nonaktif' => 'Ubah', 'draf' => 'Lanjutkan Edit', 'ditolak' => 'Perbaiki & Ajukan Ulang'][$listing->tab] }}
                                 </a>
                             @else
                                 <span class="text-gray-500">Tidak ada aksi</span>
@@ -64,7 +69,7 @@
                                     @csrf @method('PATCH')
                                     <button class="rounded-lg bg-brand-700 px-4 py-2 font-semibold text-white">Ajukan ke Hub</button>
                                 </form>
-                            @elseif ($listing->tab === 'tayang')
+                            @elseif (in_array($listing->tab, ['tayang', 'nonaktif']))
                                 <form method="POST" action="{{ route('listings.archive', $listing) }}" onsubmit="return confirm('Arsipkan listing ini?')">
                                     @csrf @method('PATCH')
                                     <button class="{{ $tombol }}">Arsipkan</button>

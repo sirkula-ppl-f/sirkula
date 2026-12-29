@@ -67,6 +67,11 @@ return [
         'scheduled' => 'Harga acuan :material di :region sebesar :price berhasil diterbitkan dan terjadwal berlaku mulai :date.',
     ],
 
+    // Alasan baris audit_logs saat harga acuan diterbitkan (FR-021).
+    'audit' => [
+        'published' => 'Menerbitkan harga acuan :material di :region sebesar :price, berlaku mulai :date.',
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Halaman admin

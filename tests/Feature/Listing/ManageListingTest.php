@@ -176,6 +176,74 @@ class ManageListingTest extends TestCase
         $this->assertSame('DRAFT', $listing->refresh()->review_status);
     }
 
+    // PBI-04: kategori dan material bisa dinonaktifkan admin setelah draf disimpan.
+
+    public function test_draf_dengan_kategori_nonaktif_tidak_diajukan(): void
+    {
+        $listing = $this->buatListing();
+        $this->category->update(['is_active' => false]);
+
+        $this->actingAs($this->pemilik)
+            ->patch(route('listings.submit', $listing))
+            ->assertRedirect(route('listings.edit', $listing))
+            ->assertSessionHasErrors([
+                'kategori_id' => 'Kategori yang dipilih sudah nonaktif dan tidak dapat dipakai untuk listing baru.',
+            ]);
+
+        $this->assertSame('DRAFT', $listing->refresh()->review_status);
+    }
+
+    public function test_draf_dengan_kategori_yang_tidak_berlaku_untuk_tipenya_tidak_diajukan(): void
+    {
+        $listing = $this->buatListing();
+        $listing->update(['category_id' => Category::factory()->forTypes(ListingType::Upcycle)->create()->id]);
+
+        $this->actingAs($this->pemilik)
+            ->patch(route('listings.submit', $listing))
+            ->assertRedirect(route('listings.edit', $listing))
+            ->assertSessionHasErrors([
+                'kategori_id' => 'Kategori yang dipilih tidak berlaku untuk Barang Bekas.',
+            ]);
+
+        $this->assertSame('DRAFT', $listing->refresh()->review_status);
+    }
+
+    public function test_draf_daur_ulang_dengan_material_nonaktif_atau_kosong_tidak_diajukan(): void
+    {
+        $kasus = [
+            'nonaktif' => [
+                fn () => Material::factory()->inactive()->create()->id,
+                'Jenis material yang dipilih sudah nonaktif dan tidak dapat dipakai untuk listing baru.',
+            ],
+            'kosong' => [fn () => null, 'Jenis material wajib diisi.'],
+        ];
+
+        foreach ($kasus as [$materialId, $pesan]) {
+            $listing = $this->buatListingDaurUlang();
+            $listing->update(['material_id' => $materialId()]);
+
+            $this->actingAs($this->pemilik)
+                ->patch(route('listings.submit', $listing))
+                ->assertRedirect(route('listings.edit', $listing))
+                ->assertSessionHasErrors(['material_id' => $pesan])
+                ->assertSessionDoesntHaveErrors('kategori_id');
+
+            $this->assertSame('DRAFT', $listing->refresh()->review_status);
+        }
+    }
+
+    public function test_draf_daur_ulang_dengan_kategori_dan_material_aktif_dapat_diajukan(): void
+    {
+        $listing = $this->buatListingDaurUlang();
+
+        $this->actingAs($this->pemilik)
+            ->patch(route('listings.submit', $listing))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('listings.index'));
+
+        $this->assertSame('PENDING_REVIEW', $listing->refresh()->review_status);
+    }
+
     public function test_pemilik_dapat_mengarsipkan_tanpa_menghapus_data(): void
     {
         $listing = $this->buatListing('APPROVED', 'ACTIVE');

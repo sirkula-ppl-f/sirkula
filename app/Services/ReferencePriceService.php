@@ -6,9 +6,12 @@ use App\Models\Material;
 use App\Models\ReferencePrice;
 use App\Models\Region;
 use App\Models\User;
+use App\Services\Concerns\RecordsAuditLog;
+use App\Support\IndonesianFormat;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Harga acuan material per provinsi (PBI-05, FR-008).
@@ -21,6 +24,8 @@ use Illuminate\Auth\Access\AuthorizationException;
  */
 class ReferencePriceService
 {
+    use RecordsAuditLog;
+
     /**
      * Zona waktu untuk tanggal berlaku, label Berlaku/Terjadwal, dan tampilan waktu terbit.
      */
@@ -64,6 +69,7 @@ class ReferencePriceService
 
     /**
      * Terbitkan harga acuan baru. Data sudah divalidasi FormRequest; published_by diisi dari $admin.
+     * Penerbitan dicatat di audit_logs (FR-021) dalam transaksi yang sama.
      *
      * @param  array{material_id: int|string, region_id: int|string, price_per_kg: int|string, effective_date: string, source: string}  $data
      *
@@ -75,14 +81,25 @@ class ReferencePriceService
             throw new AuthorizationException(__('reference-prices.publish_forbidden'));
         }
 
-        return ReferencePrice::create([
-            'material_id' => (int) $data['material_id'],
-            'region_id' => (int) $data['region_id'],
-            'price_per_kg' => (int) $data['price_per_kg'],
-            'effective_date' => $data['effective_date'],
-            'source' => trim($data['source']),
-            'published_by' => $admin->id,
-        ]);
+        return DB::transaction(function () use ($data, $admin) {
+            $price = ReferencePrice::create([
+                'material_id' => (int) $data['material_id'],
+                'region_id' => (int) $data['region_id'],
+                'price_per_kg' => (int) $data['price_per_kg'],
+                'effective_date' => $data['effective_date'],
+                'source' => trim($data['source']),
+                'published_by' => $admin->id,
+            ]);
+
+            $this->audit('REFERENCE_PRICE_PUBLISHED', $price, __('reference-prices.audit.published', [
+                'material' => $price->material->name,
+                'region' => $price->region->name,
+                'price' => IndonesianFormat::pricePerKg($price->price_per_kg),
+                'date' => IndonesianFormat::date($price->effective_date),
+            ]), actor: $admin);
+
+            return $price;
+        });
     }
 
     /**
