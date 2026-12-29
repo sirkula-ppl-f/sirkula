@@ -272,6 +272,25 @@ class CircularActivityServiceTest extends TestCase
         $this->assertSame(100, $nov['height_percent']);
     }
 
+    public function test_grafik_melanjutkan_pesanan_setelah_batas_batch_dan_menjaga_filter_peran(): void
+    {
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+        $paidAt = CarbonImmutable::now(CircularActivityService::TIMEZONE)->startOfMonth()->utc();
+        Order::factory()->count(201)->paid($paidAt)->create([
+            'buyer_id' => $buyer->id,
+            'seller_id' => $seller->id,
+            'total' => 1000,
+        ]);
+
+        $purchases = $this->service->monthlySeries($buyer, 1, CircularActivityService::ROLE_BUYER);
+        $sales = $this->service->monthlySeries($buyer, 1, CircularActivityService::ROLE_SELLER);
+
+        $this->assertSame(201, $purchases[0]['orders_count']);
+        $this->assertSame(201_000, $purchases[0]['total_amount']);
+        $this->assertSame(0, $sales[0]['orders_count']);
+    }
+
     public function test_paginate_items_mengurutkan_terbaru_dan_menyaring_kepemilikan(): void
     {
         $nowWib = CarbonImmutable::create(2026, 11, 17, 10, 0, 0, CircularActivityService::TIMEZONE);

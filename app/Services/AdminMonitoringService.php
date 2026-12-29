@@ -35,16 +35,9 @@ class AdminMonitoringService
 
     public const PERIOD_THIS_YEAR = 'this_year';
 
-    public const UNKNOWN_REGION_LABEL = 'Wilayah Belum Tercatat';
+    public const UNKNOWN_REGION_LABEL = MonitoringItemAggregator::UNKNOWN_REGION_LABEL;
 
-    public const UNKNOWN_HUB_LABEL = 'Tanpa Hub / Belum Terkait';
-
-    /**
-     * Karakter pembuka sel yang dapat dieksekusi sebagai formula oleh aplikasi spreadsheet.
-     *
-     * @var list<string>
-     */
-    private const CSV_FORMULA_PREFIXES = ['=', '+', '-', '@', "\t", "\r", "\n"];
+    public const UNKNOWN_HUB_LABEL = MonitoringItemAggregator::UNKNOWN_HUB_LABEL;
 
     /**
      * Daftar opsi filter periode yang didukung.
@@ -201,20 +194,10 @@ class AdminMonitoringService
         $filters = $this->normalizeFilters($rawFilters);
         $byType = $this->aggregateByType($filters);
 
-        $totalItemsQuantity = 0;
-        $totalKnownWeight = 0.0;
-        $totalWithWeight = 0;
-        $totalWithoutWeight = 0;
-
-        foreach ($byType as $typeSummary) {
-            $totalItemsQuantity += $typeSummary['quantity_total'];
-            $totalWithWeight += $typeSummary['items_with_weight_count'];
-            $totalWithoutWeight += $typeSummary['items_without_weight_count'];
-
-            if ($typeSummary['known_weight_kg'] !== null) {
-                $totalKnownWeight += $typeSummary['known_weight_kg'];
-            }
-        }
+        $totalItemsQuantity = array_sum(array_column($byType, 'quantity_total'));
+        $totalWithWeight = array_sum(array_column($byType, 'items_with_weight_count'));
+        $totalWithoutWeight = array_sum(array_column($byType, 'items_without_weight_count'));
+        $totalKnownWeight = array_sum(array_column($byType, 'known_weight_kg'));
 
         $orderTotals = $this->summarizePaidOrders($filters);
 
@@ -292,27 +275,21 @@ class AdminMonitoringService
     protected function summarizePaidOrders(array $filters): array
     {
         if ($filters['region_id'] === null && $filters['hub_id'] === null) {
+            // Tanpa filter lokasi, pesanan tanpa item tetap masuk total platform.
             $query = Order::query()->where('orders.status', Order::STATUS_PAID);
             $this->applyPeriodFilter($query, $filters['period'], 'orders');
-
-            $row = $query
-                ->selectRaw('COUNT(*) as total_paid_orders, COALESCE(SUM(total), 0) as total_amount')
-                ->first();
-
-            return [
-                'total_paid_orders' => (int) ($row->total_paid_orders ?? 0),
-                'total_amount' => (int) ($row->total_amount ?? 0),
-            ];
+            $query->selectRaw('COUNT(*) as total_paid_orders, COALESCE(SUM(total), 0) as total_amount');
+        } else {
+            $query = $this->basePaidOrderItemsQuery($filters)
+                ->selectRaw('COUNT(DISTINCT order_items.order_id) as total_paid_orders')
+                ->selectRaw('COALESCE(SUM(order_items.subtotal), 0) as total_amount');
         }
 
-        $row = $this->basePaidOrderItemsQuery($filters)
-            ->selectRaw('COUNT(DISTINCT order_items.order_id) as total_paid_orders')
-            ->selectRaw('COALESCE(SUM(order_items.subtotal), 0) as total_amount')
-            ->first();
+        $row = $query->firstOrFail();
 
         return [
-            'total_paid_orders' => (int) ($row->total_paid_orders ?? 0),
-            'total_amount' => (int) ($row->total_amount ?? 0),
+            'total_paid_orders' => (int) $row->total_paid_orders,
+            'total_amount' => (int) $row->total_amount,
         ];
     }
 
@@ -333,38 +310,7 @@ class AdminMonitoringService
      */
     public function aggregateByType(array $filters): array
     {
-        $rows = $this->basePaidOrderItemsQuery($filters)
-            ->selectRaw('order_items.type_snapshot as type_snapshot')
-            ->selectRaw('COUNT(DISTINCT order_items.order_id) as orders_count')
-            ->selectRaw('COALESCE(SUM(order_items.quantity), 0) as quantity_total')
-            ->selectRaw('COALESCE(SUM(order_items.subtotal), 0) as subtotal_amount')
-            ->selectRaw('SUM(CASE WHEN order_items.weight_per_unit_snapshot IS NOT NULL THEN order_items.quantity * order_items.weight_per_unit_snapshot ELSE 0 END) as known_weight_sum')
-            ->selectRaw('SUM(CASE WHEN order_items.weight_per_unit_snapshot IS NOT NULL THEN 1 ELSE 0 END) as with_weight_count')
-            ->selectRaw('SUM(CASE WHEN order_items.weight_per_unit_snapshot IS NULL THEN 1 ELSE 0 END) as without_weight_count')
-            ->groupBy('order_items.type_snapshot')
-            ->get()
-            ->keyBy(fn (object $row) => (string) $row->type_snapshot);
-
-        $byType = [];
-
-        foreach (ListingType::cases() as $listingType) {
-            $row = $rows->get($listingType->value);
-            $withWeight = (int) ($row->with_weight_count ?? 0);
-            $withoutWeight = (int) ($row->without_weight_count ?? 0);
-
-            $byType[$listingType->value] = [
-                'type' => $listingType,
-                'label' => $listingType->label(),
-                'orders_count' => (int) ($row->orders_count ?? 0),
-                'quantity_total' => (int) ($row->quantity_total ?? 0),
-                'subtotal_amount' => (int) ($row->subtotal_amount ?? 0),
-                'known_weight_kg' => $withWeight > 0 ? round((float) $row->known_weight_sum, 2) : null,
-                'items_with_weight_count' => $withWeight,
-                'items_without_weight_count' => $withoutWeight,
-            ];
-        }
-
-        return $byType;
+        return $this->itemAggregator($filters)->byType();
     }
 
     /**
@@ -388,144 +334,10 @@ class AdminMonitoringService
      */
     public function monthlySeries(array $filters, int $months = self::DEFAULT_MONTHS): array
     {
-        $months = max(1, min(12, $months));
-
-        $currentMonthWib = CarbonImmutable::now(self::TIMEZONE)->startOfMonth();
-        $startMonthWib = $currentMonthWib->subMonths($months - 1);
-        $endMonthWib = $currentMonthWib->endOfMonth();
-
-        $buckets = [];
-        for ($i = 0; $i < $months; $i++) {
-            $month = $startMonthWib->addMonths($i);
-            $monthKey = $month->format('Y-m');
-
-            $buckets[$monthKey] = [
-                'month_key' => $monthKey,
-                'label' => $month->locale('id')->translatedFormat('M Y'),
-                'order_ids' => [],
-                'quantity_total' => 0,
-                'total_amount' => 0,
-                'weight_sum' => 0.0,
-                'items_with_weight_count' => 0,
-                'items_without_weight_count' => 0,
-            ];
-        }
-
         $hasDimensionFilter = $filters['region_id'] !== null || $filters['hub_id'] !== null;
+        $items = $this->basePaidOrderItemsQuery(array_replace($filters, ['period' => self::PERIOD_ALL]));
 
-        $rows = $this->basePaidOrderItemsQuery([
-            'period' => self::PERIOD_ALL,
-            'region_id' => $filters['region_id'],
-            'hub_id' => $filters['hub_id'],
-        ])
-            ->whereBetween('orders.paid_at', [$startMonthWib->utc(), $endMonthWib->utc()])
-            ->select([
-                'order_items.order_id',
-                'order_items.quantity',
-                'order_items.subtotal',
-                'order_items.weight_per_unit_snapshot',
-                'orders.total as order_total',
-                'orders.paid_at',
-            ])
-            ->cursor();
-
-        foreach ($rows as $row) {
-            if ($row->paid_at === null) {
-                continue;
-            }
-
-            $monthKey = CarbonImmutable::parse($row->paid_at, 'UTC')
-                ->setTimezone(self::TIMEZONE)
-                ->format('Y-m');
-
-            if (! array_key_exists($monthKey, $buckets)) {
-                continue;
-            }
-
-            $orderId = (int) $row->order_id;
-            $isNewOrderInBucket = ! isset($buckets[$monthKey]['order_ids'][$orderId]);
-
-            if ($isNewOrderInBucket) {
-                $buckets[$monthKey]['order_ids'][$orderId] = true;
-
-                if (! $hasDimensionFilter) {
-                    $buckets[$monthKey]['total_amount'] += (int) $row->order_total;
-                }
-            }
-
-            if ($hasDimensionFilter) {
-                $buckets[$monthKey]['total_amount'] += (int) $row->subtotal;
-            }
-
-            $buckets[$monthKey]['quantity_total'] += (int) $row->quantity;
-
-            if ($row->weight_per_unit_snapshot !== null) {
-                $buckets[$monthKey]['items_with_weight_count']++;
-                $buckets[$monthKey]['weight_sum'] += (float) $row->weight_per_unit_snapshot * (int) $row->quantity;
-            } else {
-                $buckets[$monthKey]['items_without_weight_count']++;
-            }
-        }
-
-        // Tangani pesanan lunas tanpa order_items (jika ada pada fixture minimal) saat tanpa filter wilayah/hub.
-        if (! $hasDimensionFilter) {
-            $ordersWithoutItems = Order::query()
-                ->where('orders.status', Order::STATUS_PAID)
-                ->whereBetween('orders.paid_at', [$startMonthWib->utc(), $endMonthWib->utc()])
-                ->whereNotExists(function (QueryBuilder $sub) {
-                    $sub->selectRaw('1')
-                        ->from('order_items')
-                        ->whereColumn('order_items.order_id', 'orders.id');
-                })
-                ->select(['orders.id', 'orders.total', 'orders.paid_at'])
-                ->cursor();
-
-            foreach ($ordersWithoutItems as $order) {
-                if ($order->paid_at === null) {
-                    continue;
-                }
-
-                $monthKey = CarbonImmutable::instance($order->paid_at)
-                    ->setTimezone(self::TIMEZONE)
-                    ->format('Y-m');
-
-                if (! array_key_exists($monthKey, $buckets)) {
-                    continue;
-                }
-
-                $orderId = (int) $order->id;
-
-                if (! isset($buckets[$monthKey]['order_ids'][$orderId])) {
-                    $buckets[$monthKey]['order_ids'][$orderId] = true;
-                    $buckets[$monthKey]['total_amount'] += (int) $order->total;
-                }
-            }
-        }
-
-        $counts = array_values(array_map(fn (array $bucket) => count($bucket['order_ids']), $buckets));
-        $maxOrders = max(1, ...$counts);
-
-        $series = [];
-        foreach ($buckets as $bucket) {
-            $ordersCount = count($bucket['order_ids']);
-            $withWeight = $bucket['items_with_weight_count'];
-
-            $series[] = [
-                'month_key' => $bucket['month_key'],
-                'label' => $bucket['label'],
-                'orders_count' => $ordersCount,
-                'quantity_total' => $bucket['quantity_total'],
-                'total_amount' => $bucket['total_amount'],
-                'known_weight_kg' => $withWeight > 0 ? round($bucket['weight_sum'], 2) : null,
-                'items_with_weight_count' => $withWeight,
-                'items_without_weight_count' => $bucket['items_without_weight_count'],
-                'height_percent' => $ordersCount > 0
-                    ? max(8, (int) round(($ordersCount / $maxOrders) * 100))
-                    : 0,
-            ];
-        }
-
-        return $series;
+        return (new MonitoringMonthlySeries)->build($items, $months, $hasDimensionFilter);
     }
 
     /**
@@ -547,42 +359,7 @@ class AdminMonitoringService
      */
     public function aggregateByRegion(array $filters): array
     {
-        $effectiveRegionExpr = $this->effectiveRegionIdExpression();
-
-        $rows = $this->basePaidOrderItemsQuery($filters)
-            ->leftJoin('regions as effective_regions', 'effective_regions.id', '=', DB::raw($effectiveRegionExpr))
-            ->selectRaw("{$effectiveRegionExpr} as resolved_region_id")
-            ->selectRaw('effective_regions.name as region_name')
-            ->selectRaw('COUNT(DISTINCT order_items.order_id) as orders_count')
-            ->selectRaw('COALESCE(SUM(order_items.quantity), 0) as quantity_total')
-            ->selectRaw('COALESCE(SUM(order_items.subtotal), 0) as subtotal_amount')
-            ->selectRaw('SUM(CASE WHEN order_items.weight_per_unit_snapshot IS NOT NULL THEN order_items.quantity * order_items.weight_per_unit_snapshot ELSE 0 END) as known_weight_sum')
-            ->selectRaw('SUM(CASE WHEN order_items.weight_per_unit_snapshot IS NOT NULL THEN 1 ELSE 0 END) as with_weight_count')
-            ->selectRaw('SUM(CASE WHEN order_items.weight_per_unit_snapshot IS NULL THEN 1 ELSE 0 END) as without_weight_count')
-            ->groupByRaw("{$effectiveRegionExpr}, effective_regions.name")
-            ->orderByDesc('orders_count')
-            ->orderByDesc('subtotal_amount')
-            ->orderBy('effective_regions.name')
-            ->get();
-
-        $result = [];
-
-        foreach ($rows as $row) {
-            $withWeight = (int) ($row->with_weight_count ?? 0);
-
-            $result[] = [
-                'region_id' => $row->resolved_region_id !== null ? (int) $row->resolved_region_id : null,
-                'region_name' => $row->region_name !== null ? (string) $row->region_name : self::UNKNOWN_REGION_LABEL,
-                'orders_count' => (int) ($row->orders_count ?? 0),
-                'quantity_total' => (int) ($row->quantity_total ?? 0),
-                'subtotal_amount' => (int) ($row->subtotal_amount ?? 0),
-                'known_weight_kg' => $withWeight > 0 ? round((float) $row->known_weight_sum, 2) : null,
-                'items_with_weight_count' => $withWeight,
-                'items_without_weight_count' => (int) ($row->without_weight_count ?? 0),
-            ];
-        }
-
-        return $result;
+        return $this->itemAggregator($filters)->byRegion(includeHub: false);
     }
 
     /**
@@ -604,47 +381,12 @@ class AdminMonitoringService
      */
     public function aggregateByRegionAndHub(array $filters): array
     {
-        $effectiveRegionExpr = $this->effectiveRegionIdExpression();
+        return $this->itemAggregator($filters)->byRegion(includeHub: true);
+    }
 
-        $rows = $this->basePaidOrderItemsQuery($filters)
-            ->leftJoin('regions as effective_regions', 'effective_regions.id', '=', DB::raw($effectiveRegionExpr))
-            ->selectRaw("{$effectiveRegionExpr} as resolved_region_id")
-            ->selectRaw('effective_regions.name as region_name')
-            ->selectRaw('hubs.id as resolved_hub_id')
-            ->selectRaw('hubs.name as hub_name')
-            ->selectRaw('COUNT(DISTINCT order_items.order_id) as orders_count')
-            ->selectRaw('COALESCE(SUM(order_items.quantity), 0) as quantity_total')
-            ->selectRaw('COALESCE(SUM(order_items.subtotal), 0) as subtotal_amount')
-            ->selectRaw('SUM(CASE WHEN order_items.weight_per_unit_snapshot IS NOT NULL THEN order_items.quantity * order_items.weight_per_unit_snapshot ELSE 0 END) as known_weight_sum')
-            ->selectRaw('SUM(CASE WHEN order_items.weight_per_unit_snapshot IS NOT NULL THEN 1 ELSE 0 END) as with_weight_count')
-            ->selectRaw('SUM(CASE WHEN order_items.weight_per_unit_snapshot IS NULL THEN 1 ELSE 0 END) as without_weight_count')
-            ->groupByRaw("{$effectiveRegionExpr}, effective_regions.name, hubs.id, hubs.name")
-            ->orderByDesc('orders_count')
-            ->orderByDesc('subtotal_amount')
-            ->orderBy('effective_regions.name')
-            ->orderBy('hubs.name')
-            ->get();
-
-        $result = [];
-
-        foreach ($rows as $row) {
-            $withWeight = (int) ($row->with_weight_count ?? 0);
-
-            $result[] = [
-                'region_id' => $row->resolved_region_id !== null ? (int) $row->resolved_region_id : null,
-                'region_name' => $row->region_name !== null ? (string) $row->region_name : self::UNKNOWN_REGION_LABEL,
-                'hub_id' => $row->resolved_hub_id !== null ? (int) $row->resolved_hub_id : null,
-                'hub_name' => $row->hub_name !== null ? (string) $row->hub_name : self::UNKNOWN_HUB_LABEL,
-                'orders_count' => (int) ($row->orders_count ?? 0),
-                'quantity_total' => (int) ($row->quantity_total ?? 0),
-                'subtotal_amount' => (int) ($row->subtotal_amount ?? 0),
-                'known_weight_kg' => $withWeight > 0 ? round((float) $row->known_weight_sum, 2) : null,
-                'items_with_weight_count' => $withWeight,
-                'items_without_weight_count' => (int) ($row->without_weight_count ?? 0),
-            ];
-        }
-
-        return $result;
+    private function itemAggregator(array $filters): MonitoringItemAggregator
+    {
+        return new MonitoringItemAggregator($this->basePaidOrderItemsQuery($filters));
     }
 
     /**
@@ -661,209 +403,20 @@ class AdminMonitoringService
     {
         $data = $this->getDashboardData($rawFilters);
         $filters = $data['filters'];
-        $kpis = $data['kpis'];
 
         $periodLabel = $this->periodOptions()[$filters['period']] ?? 'Semua Waktu';
-        $regionLabel = $filters['region_id'] !== null
-            ? (Region::query()->whereKey($filters['region_id'])->value('name') ?? 'Semua Wilayah')
-            : 'Semua Wilayah';
-        $hubLabel = $filters['hub_id'] !== null
-            ? (Hub::query()->whereKey($filters['hub_id'])->value('name') ?? 'Semua Hub')
-            : 'Semua Hub';
 
-        $rows = [];
-
-        // Bagian 1: Ringkasan Platform & Filter Aktif
-        $rows[] = self::sanitizeCsvRow([
-            'Bagian',
-            'Metrik',
-            'Nilai',
-            'Keterangan',
-        ]);
-        $rows[] = self::sanitizeCsvRow(['Filter', 'Periode', $periodLabel, 'Zona waktu WIB (Asia/Jakarta)']);
-        $rows[] = self::sanitizeCsvRow(['Filter', 'Wilayah', $regionLabel, '']);
-        $rows[] = self::sanitizeCsvRow(['Filter', 'Hub Komunitas', $hubLabel, '']);
-        $rows[] = self::sanitizeCsvRow(['Ringkasan', 'Listing Aktif', $kpis['active_listings_count'], 'Memenuhi syarat tayang katalog']);
-        $rows[] = self::sanitizeCsvRow(['Ringkasan', 'Pengguna Aktif', $kpis['active_users_count'], 'Status akun ACTIVE']);
-        $rows[] = self::sanitizeCsvRow(['Ringkasan', 'Total Pesanan Lunas', $kpis['total_paid_orders'], 'Pesanan berstatus PAID, tidak dihitung ganda']);
-        $rows[] = self::sanitizeCsvRow(['Ringkasan', 'Total Barang / Lot', $kpis['total_items_quantity'], 'Total unit/lot dari pesanan lunas']);
-        $rows[] = self::sanitizeCsvRow(['Ringkasan', 'Total Nilai Transaksi (Rp)', $kpis['total_amount'], 'Rupiah bulat']);
-        $rows[] = self::sanitizeCsvRow([
-            'Ringkasan',
-            'Estimasi Berat Tercatat (kg)',
-            $kpis['known_weight_kg'] !== null ? $this->formatCsvWeight($kpis['known_weight_kg']) : 'Tidak diketahui',
-            $kpis['items_without_weight_count'] > 0
-                ? "{$kpis['items_without_weight_count']} item tanpa data berat (tidak dianggap 0 kg)"
-                : 'Estimasi dari data transaksi lunas',
-        ]);
-
-        // Pemisah bagian
-        $rows[] = [];
-
-        // Bagian 2: Agregat per Tipe Listing
-        $rows[] = self::sanitizeCsvRow([
-            'Bagian',
-            'Tipe Listing',
-            'Pesanan Lunas',
-            'Jumlah Unit/Lot',
-            'Nilai Transaksi (Rp)',
-            'Estimasi Berat (kg)',
-            'Item Tanpa Berat',
-        ]);
-
-        foreach ($data['by_type'] as $typeRow) {
-            $rows[] = self::sanitizeCsvRow([
-                'Per Tipe Listing',
-                $typeRow['label'],
-                $typeRow['orders_count'],
-                $typeRow['quantity_total'],
-                $typeRow['subtotal_amount'],
-                $typeRow['known_weight_kg'] !== null ? $this->formatCsvWeight($typeRow['known_weight_kg']) : 'Tidak diketahui',
-                $typeRow['items_without_weight_count'],
-            ]);
-        }
-
-        $rows[] = [];
-
-        // Bagian 3: Tren Transaksi Lunas Bulanan (6 Bulan Terakhir, WIB)
-        $rows[] = self::sanitizeCsvRow([
-            'Bagian',
-            'Bulan (WIB)',
-            'Pesanan Lunas',
-            'Jumlah Unit/Lot',
-            'Nilai Transaksi (Rp)',
-            'Estimasi Berat (kg)',
-            'Item Tanpa Berat',
-        ]);
-
-        foreach ($data['monthly_series'] as $monthRow) {
-            $rows[] = self::sanitizeCsvRow([
-                'Tren Bulanan',
-                $monthRow['label'],
-                $monthRow['orders_count'],
-                $monthRow['quantity_total'],
-                $monthRow['total_amount'],
-                $monthRow['known_weight_kg'] !== null ? $this->formatCsvWeight($monthRow['known_weight_kg']) : 'Tidak diketahui',
-                $monthRow['items_without_weight_count'],
-            ]);
-        }
-
-        $rows[] = [];
-
-        // Bagian 4: Agregat per Wilayah
-        $rows[] = self::sanitizeCsvRow([
-            'Bagian',
-            'Wilayah',
-            'Pesanan Lunas',
-            'Jumlah Unit/Lot',
-            'Nilai Transaksi (Rp)',
-            'Estimasi Berat (kg)',
-            'Item Tanpa Berat',
-        ]);
-
-        foreach ($data['by_region'] as $regionRow) {
-            $rows[] = self::sanitizeCsvRow([
-                'Per Wilayah',
-                $regionRow['region_name'],
-                $regionRow['orders_count'],
-                $regionRow['quantity_total'],
-                $regionRow['subtotal_amount'],
-                $regionRow['known_weight_kg'] !== null ? $this->formatCsvWeight($regionRow['known_weight_kg']) : 'Tidak diketahui',
-                $regionRow['items_without_weight_count'],
-            ]);
-        }
-
-        $rows[] = [];
-
-        // Bagian 5: Agregat per Wilayah & Hub Komunitas
-        $rows[] = self::sanitizeCsvRow([
-            'Bagian',
-            'Wilayah',
-            'Hub Komunitas',
-            'Pesanan Lunas',
-            'Jumlah Unit/Lot',
-            'Nilai Transaksi (Rp)',
-            'Estimasi Berat (kg)',
-            'Item Tanpa Berat',
-        ]);
-
-        foreach ($data['by_hub'] as $hubRow) {
-            $rows[] = self::sanitizeCsvRow([
-                'Per Wilayah & Hub',
-                $hubRow['region_name'],
-                $hubRow['hub_name'],
-                $hubRow['orders_count'],
-                $hubRow['quantity_total'],
-                $hubRow['subtotal_amount'],
-                $hubRow['known_weight_kg'] !== null ? $this->formatCsvWeight($hubRow['known_weight_kg']) : 'Tidak diketahui',
-                $hubRow['items_without_weight_count'],
-            ]);
-        }
-
-        return $rows;
+        return (new MonitoringCsvExporter)->rows($data, $periodLabel);
     }
 
-    /**
-     * Format angka berat kg untuk sel CSV tanpa nol berlebih di belakang koma.
-     */
-    private function formatCsvWeight(float $weightKg): string
-    {
-        return rtrim(rtrim(number_format($weightKg, 2, '.', ''), '0'), '.');
-    }
-
-    /**
-     * Netralkan nilai sel CSV agar tidak dieksekusi sebagai formula spreadsheet (FR-022 / NFR-009).
-     *
-     * - Nilai numerik (int/float) dipertahankan apa adanya.
-     * - String yang diawali karakter formula (=, +, -, @, tab, CR, LF) baik langsung maupun
-     *   setelah spasi awal diberi prefix apostrof (').
-     */
     public static function sanitizeCsvCell(mixed $value): string
     {
-        if ($value === null) {
-            return '';
-        }
-
-        if (is_int($value) || is_float($value)) {
-            $numericText = (string) $value;
-
-            return $value < 0 ? "'".$numericText : $numericText;
-        }
-
-        $text = (string) $value;
-
-        if ($text === '') {
-            return '';
-        }
-
-        // Hapus spasi Unicode, karakter kontrol (\t, \r, \n, \v, \f, \0), dan UTF-8 BOM di awal
-        $trimmedLeft = preg_replace('/^[\p{Z}\p{C}\x{FEFF}]+/u', '', $text)
-            ?? ltrim($text, " \t\r\n\0\x0B\x0C");
-
-        foreach (self::CSV_FORMULA_PREFIXES as $prefix) {
-            if (str_starts_with($text, $prefix) || ($trimmedLeft !== '' && str_starts_with($trimmedLeft, $prefix))) {
-                return "'".$text;
-            }
-        }
-
-        return $text;
+        return MonitoringCsvExporter::sanitizeCsvCell($value);
     }
 
-    /**
-     * Netralkan satu baris CSV.
-     *
-     * @param  iterable<mixed>  $row
-     * @return list<string>
-     */
     public static function sanitizeCsvRow(iterable $row): array
     {
-        $sanitized = [];
-
-        foreach ($row as $cell) {
-            $sanitized[] = self::sanitizeCsvCell($cell);
-        }
-
-        return $sanitized;
+        return MonitoringCsvExporter::sanitizeCsvRow($row);
     }
 
     /**
@@ -885,7 +438,7 @@ class AdminMonitoringService
         if ($filters['region_id'] !== null) {
             $regionIds = $this->matchingRegionIds($filters['region_id']);
             $placeholders = implode(', ', array_fill(0, count($regionIds), '?'));
-            $query->whereRaw($this->effectiveRegionIdExpression()." IN ({$placeholders})", $regionIds);
+            $query->whereRaw(MonitoringItemAggregator::REGION_EXPRESSION." IN ({$placeholders})", $regionIds);
         }
 
         if ($filters['hub_id'] !== null) {
@@ -924,14 +477,6 @@ class AdminMonitoringService
             ->all();
 
         return array_values(array_unique([$regionId, ...$childIds]));
-    }
-
-    /**
-     * Ekspresi SQL resolusi wilayah transaksi: wilayah listing -> wilayah hub -> wilayah penjual.
-     */
-    protected function effectiveRegionIdExpression(): string
-    {
-        return 'COALESCE(listings.region_id, hubs.region_id, sellers.region_id)';
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Hub;
 use App\Models\HubManager;
 use App\Models\User;
+use App\Support\RequestId;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -229,7 +230,8 @@ class HubService
             'action' => $action,
             'entity_type' => $entityType,
             'entity_id' => $entityId,
-            'result' => 'SUCCESS',
+            'result' => AuditLog::RESULT_SUCCESS,
+            'request_id' => RequestId::for($request),
             'reason' => $reason,
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent(),
