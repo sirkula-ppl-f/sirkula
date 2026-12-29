@@ -1,7 +1,13 @@
 <?php
 
 use App\Http\Controllers\ListingController;
+use App\Http\Controllers\ListingPhotoController;
 use Illuminate\Support\Facades\Route;
+
+// Fallback publik untuk foto listing saat symlink public/storage tidak tersedia.
+Route::get('/storage/listings/{filename}', ListingPhotoController::class)
+    ->where('filename', '[A-Za-z0-9._-]+')
+    ->name('listings.photo');
 
 Route::middleware(['auth', 'active', 'role:WARGA'])->group(function () {
 
