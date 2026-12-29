@@ -135,7 +135,7 @@
 
                     <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                         <a
-                            href="#pratinjau-katalog"
+                            href="{{ route('catalog.index') }}"
                             dusk="hero-catalog-cta"
                             class="inline-flex items-center justify-center rounded-lg bg-[#178c5c] px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-800"
                         >

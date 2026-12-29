@@ -162,7 +162,7 @@ class CatalogController extends Controller
     public function show(int $id, ReferencePriceService $referencePriceService)
     {
         $listing = Listing::purchasable()
-            ->with(['category', 'material', 'hub', 'region', 'seller.region', 'images'])
+            ->with(['category', 'material', 'hub', 'region', 'seller.region', 'images', 'storefront'])
             ->findOrFail($id);
 
         $effectiveRegion = $listing->region ?? $listing->seller?->region;

@@ -115,7 +115,7 @@
 
         <button
             type="submit"
-            class="w-full rounded-lg bg-gray-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-gray-700"
+            class="w-full rounded-lg bg-brand-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-700"
         >
             Konfirmasi &amp; Buat Pesanan
         </button>
