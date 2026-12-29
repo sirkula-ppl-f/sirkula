@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -34,10 +36,16 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('checkout', fn (Request $request) => Limit::perMinute(30)
             ->by('checkout|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
+        RateLimiter::for('listing-upload', fn (Request $request) => Limit::perMinute(30)
+            ->by('listing-upload:'.($request->user()?->id ?? $request->ip())));
+
         View::composer('components.layouts.app', function ($view) {
+            /** @var User|null $user */
+            $user = Auth::user();
+
             $view->with(
                 'unreadNotificationCount',
-                auth()->check() ? auth()->user()->unreadNotifications()->count() : 0
+                $user ? $user->unreadNotifications()->count() : 0
             );
         });
     }

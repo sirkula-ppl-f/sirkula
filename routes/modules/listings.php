@@ -7,9 +7,10 @@ Route::middleware(['auth', 'active', 'role:WARGA'])->group(function () {
 
     Route::get('/listings', [ListingController::class, 'index'])->name('listings.index');
     Route::get('/listings/{listing}/edit', [ListingController::class, 'edit'])->name('listings.edit');
-    Route::put('/listings/{listing}', [ListingController::class, 'update'])->name('listings.update');
+    Route::get('/listings/harga-acuan', [ListingController::class, 'hargaAcuan'])->middleware('throttle:60,1')->name('listings.reference-price');
+    Route::put('/listings/{listing}', [ListingController::class, 'update'])->middleware('throttle:listing-upload')->name('listings.update');
     Route::patch('/listings/{listing}/archive', [ListingController::class, 'archive'])->name('listings.archive');
     Route::patch('/listings/{listing}/submit', [ListingController::class, 'ajukan'])->name('listings.submit');
     Route::get('/listings/create', [ListingController::class, 'create'])->name('listings.create');
-    Route::post('/listings', [ListingController::class, 'store'])->name('listings.store');
+    Route::post('/listings', [ListingController::class, 'store'])->middleware('throttle:listing-upload')->name('listings.store');
 });
