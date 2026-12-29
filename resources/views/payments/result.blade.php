@@ -1,11 +1,14 @@
 @php
     $payment = $order->payment;
+    $isExpiredByDeadline = $order->status === \App\Models\Order::STATUS_PENDING_PAYMENT
+        && $order->expires_at !== null
+        && $order->expires_at->isPast();
 
     // Status selalu dari database: halaman ini tidak membaca parameter dari redirect Midtrans.
     $state = match (true) {
         $order->status === \App\Models\Order::STATUS_PAID => 'berhasil',
         $order->status === \App\Models\Order::STATUS_PAYMENT_REVIEW => 'diperiksa',
-        $order->status === \App\Models\Order::STATUS_EXPIRED => 'kedaluwarsa',
+        $order->status === \App\Models\Order::STATUS_EXPIRED || $isExpiredByDeadline => 'kedaluwarsa',
         (bool) $payment?->status?->isFailure() => 'gagal',
         default => 'menunggu',
     };
@@ -42,7 +45,11 @@
                     Pembayaran tidak berhasil.
                     @break
                 @case('kedaluwarsa')
-                    Pesanan ini sudah kedaluwarsa karena belum dibayar sampai batas waktu. Stok barang sudah dikembalikan.
+                    @if ($order->status === \App\Models\Order::STATUS_EXPIRED)
+                        Pesanan ini sudah kedaluwarsa karena belum dibayar sampai batas waktu. Stok barang sudah dikembalikan.
+                    @else
+                        Batas waktu pembayaran pesanan ini telah berakhir sehingga pesanan tidak dapat dibayar lagi.
+                    @endif
                     @break
                 @default
                     Kami belum menerima konfirmasi pembayaran. Halaman ini diperbarui setelah notifikasi diterima.
@@ -65,6 +72,10 @@
                     Lihat Bukti Transaksi
                 </a>
             @endif
+
+            <a href="{{ route('orders.buyer.index') }}" class="inline-flex items-center rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50" dusk="view-buyer-orders">
+                Riwayat Pembelian
+            </a>
         </div>
     </section>
 </x-layouts.app>
