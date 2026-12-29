@@ -1,4 +1,4 @@
-<x-layouts.app title="Profil Publik">
+<x-layouts.app page-title="Profil Publik">
     <div class="max-w-5xl mx-auto px-4 py-8 space-y-8">
 
         {{-- Judul Halaman --}}
