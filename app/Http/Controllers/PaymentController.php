@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PaymentStatus;
 use App\Models\Order;
+use App\Services\Payments\PaymentReconciliationService;
 use App\Services\Payments\PaymentService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -14,7 +16,16 @@ class PaymentController extends Controller
 
     public function show(Request $request, int $order): View
     {
-        return view('payments.show', ['order' => $this->ownOrder($request, $order)]);
+        $pesanan = $this->ownOrder($request, $order);
+
+        // Pembayaran yang sudah selesai di Midtrans (popup ditutup, tab ini tetap terbuka)
+        // dicek ulang ke gateway saat halaman ini dibuka.
+        if ($pesanan->payment?->status === PaymentStatus::Pending) {
+            app(PaymentReconciliationService::class)->reconcileOne($pesanan->payment);
+            $pesanan->refresh()->load(['payment', 'seller']);
+        }
+
+        return view('payments.show', ['order' => $pesanan]);
     }
 
     public function store(Request $request, int $order): RedirectResponse
@@ -29,7 +40,16 @@ class PaymentController extends Controller
      */
     public function result(Request $request, int $order): View
     {
-        return view('payments.result', ['order' => $this->ownOrder($request, $order)]);
+        $pesanan = $this->ownOrder($request, $order);
+
+        // Setelah pembeli kembali dari Midtrans, minta status ke gateway langsung.
+        // Berguna di lokal, karena webhook tidak bisa masuk ke 127.0.0.1.
+        if ($pesanan->payment?->status === PaymentStatus::Pending) {
+            app(PaymentReconciliationService::class)->reconcileOne($pesanan->payment);
+            $pesanan->refresh()->load(['payment', 'seller']);
+        }
+
+        return view('payments.result', ['order' => $pesanan]);
     }
 
     /**
