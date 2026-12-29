@@ -166,6 +166,22 @@ class ListingController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'region_id']);
 
+        $pendingHubRegionIds = Hub::active()
+            ->whereHas('memberships', fn ($query) => $query
+                ->where('user_id', Auth::id())
+                ->where('status', HubMembershipStatus::Pending->value))
+            ->distinct()
+            ->pluck('region_id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+
+        $activeHubRegionIds = Hub::active()
+            ->distinct()
+            ->pluck('region_id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
         $categories = Category::query()
             ->active()
             ->whereHas('categoryListingTypes', fn ($q) => $q->whereIn('listing_type', array_map(
@@ -187,6 +203,8 @@ class ListingController extends Controller
 
         return [
             'hubs' => $hubs,
+            'pendingHubRegionIds' => $pendingHubRegionIds,
+            'activeHubRegionIds' => $activeHubRegionIds,
             'categories' => $categories,
             'materials' => Material::query()->active()->orderBy('name')->get(['id', 'name']),
             'regions' => Region::orderBy('name')->get(),
