@@ -107,4 +107,21 @@ class GuideTest extends TestCase
             ->assertDontSee('Khusus dashboard')
             ->assertDontSee('Saya paham');
     }
+
+    public function test_panduan_satuan_lot_hanya_tampil_pada_detail_material_daur_ulang(): void
+    {
+        Guide::factory()->forPlacements('detail_page')->create([
+            'title' => 'Satuan lot untuk material',
+            'slug' => 'satuan-lot-untuk-material',
+        ]);
+
+        $this->blade('<x-guide-tip placement="detail_page" listing-type="PRELOVED" />')
+            ->assertDontSee('Satuan lot untuk material');
+
+        $this->blade('<x-guide-tip placement="detail_page" listing-type="UPCYCLE" />')
+            ->assertDontSee('Satuan lot untuk material');
+
+        $this->blade('<x-guide-tip placement="detail_page" listing-type="RECYCLABLE" />')
+            ->assertSee('Satuan lot untuk material');
+    }
 }

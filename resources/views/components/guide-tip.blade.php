@@ -1,10 +1,14 @@
-@props(['placement'])
+@props(['placement', 'listingType' => null])
 
 @php
     $guide = \App\Models\Guide::where('status', 'published')
         ->whereHas('placements', function ($query) use ($placement) {
             $query->where('placement', $placement);
         })
+        ->when(
+            $listingType !== null && $listingType !== \App\Enums\ListingType::Recyclable->value,
+            fn ($query) => $query->where('slug', '!=', 'satuan-lot-untuk-material'),
+        )
         ->inRandomOrder()
         ->first();
 @endphp
@@ -32,7 +36,15 @@
                 var csrf = @json(csrf_token());
 
                 function send(url) {
-                    return fetch(url, {
+                    if (navigator.sendBeacon) {
+                        var body = new FormData();
+                        body.append('_token', csrf);
+                        if (navigator.sendBeacon(url, body)) {
+                            return;
+                        }
+                    }
+
+                    fetch(url, {
                         method: 'POST',
                         headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
                         keepalive: true

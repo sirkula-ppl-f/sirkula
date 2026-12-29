@@ -36,6 +36,12 @@ class GuideSeeder extends Seeder
 
             if ($guide->wasRecentlyCreated) {
                 $guide->syncPlacements($placements);
+            } elseif (
+                trim((string) $guide->body) === ''
+                || trim((string) $guide->body) === '-'
+                || str_contains((string) $guide->body, 'dijual, dicari, atau dibagikan')
+            ) {
+                $guide->update(['body' => $body]);
             }
         }
     }
