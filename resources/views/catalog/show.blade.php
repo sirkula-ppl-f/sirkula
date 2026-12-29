@@ -66,7 +66,7 @@
                         @if ($primaryImage)
                             <img
                                 id="main-listing-photo"
-                                src="{{ Storage::url($primaryImage->path_foto) }}"
+                                src="{{ $primaryImage->url }}"
                                 alt="{{ $listing->title }}"
                                 class="h-full w-full object-cover"
                             >
@@ -80,7 +80,7 @@
                             @foreach ($images as $index => $image)
                                 <button
                                     type="button"
-                                    data-photo-thumb="{{ Storage::url($image->path_foto) }}"
+                                    data-photo-thumb="{{ $image->url }}"
                                     aria-label="Lihat foto {{ $index + 1 }}"
                                     @class([
                                         'aspect-square overflow-hidden rounded-lg border-2 transition focus:outline-none',
@@ -89,7 +89,7 @@
                                     ])
                                 >
                                     <img
-                                        src="{{ Storage::url($image->path_foto) }}"
+                                        src="{{ $image->url }}"
                                         alt="{{ $listing->title }} ({{ $index + 1 }})"
                                         class="h-full w-full object-cover"
                                     >

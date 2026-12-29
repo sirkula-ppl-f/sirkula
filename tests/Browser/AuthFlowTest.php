@@ -27,7 +27,8 @@ class AuthFlowTest extends DuskTestCase
 
             $this->assertSame(UserRole::Warga, User::where('email', 'budi@contoh.com')->sole()->role);
 
-            $browser->click('@logout-button')
+            $browser->click('@nav-account')
+                ->click('@logout-button')
                 ->waitForLocation('/login')
                 ->assertSeeIn('@alert', 'Anda telah keluar.')
                 ->type('@email', 'budi@contoh.com')

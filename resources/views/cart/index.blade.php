@@ -22,7 +22,7 @@
                                 $foto = $listing->images->firstWhere('is_primary', true) ?? $listing->images->first();
                             @endphp
                             @if ($foto)
-                                <img src="{{ \Illuminate\Support\Facades\Storage::url($foto->path_foto) }}" alt="Foto {{ $listing->title }}" class="mb-2 h-16 w-16 rounded-md object-cover" dusk="cart-photo-{{ $item->id }}">
+                                <img src="{{ $foto->url }}" alt="Foto {{ $listing->title }}" class="mb-2 h-16 w-16 rounded-md object-cover" dusk="cart-photo-{{ $item->id }}">
                             @endif
                             <p class="font-medium">{{ $listing->title }}</p>
                             <p class="text-sm text-gray-600">

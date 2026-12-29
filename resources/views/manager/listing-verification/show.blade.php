@@ -28,7 +28,7 @@
                     <div class="sm:w-48 sm:shrink-0">
                         @if ($primaryImage)
                             <img
-                                src="{{ Storage::url($primaryImage->path_foto) }}"
+                                src="{{ $primaryImage->url }}"
                                 alt="{{ __('listing-verification.fields.photo', ['title' => $listing->title], 'id') }}"
                                 class="aspect-4/3 w-full rounded-lg object-cover ring-1 ring-gray-200"
                             >
@@ -36,7 +36,7 @@
                                 <div class="mt-2 grid grid-cols-4 gap-2">
                                     @foreach ($otherImages as $image)
                                         <img
-                                            src="{{ Storage::url($image->path_foto) }}"
+                                            src="{{ $image->url }}"
                                             alt="{{ __('listing-verification.fields.photo', ['title' => $listing->title], 'id') }}"
                                             class="aspect-square w-full rounded object-cover ring-1 ring-gray-200"
                                         >
