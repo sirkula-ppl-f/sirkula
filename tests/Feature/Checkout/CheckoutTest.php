@@ -740,4 +740,36 @@ class CheckoutTest extends TestCase
         // Request ke-31 ditolak oleh rate limiter.
         $this->get($url)->assertTooManyRequests();
     }
+
+    public function test_keranjang_menampilkan_pesan_error_ketika_redirect_dari_checkout(): void
+    {
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+
+        $listing = Listing::factory()->create([
+            'user_id' => $seller->id,
+            'listing_type' => ListingType::Preloved->value,
+            'title' => 'Kipas Uji',
+            'price' => 50000,
+            'stock' => 1,
+        ]);
+
+        CartItem::query()->create([
+            'user_id' => $buyer->id,
+            'listing_id' => $listing->id,
+            'quantity' => 1,
+            'price_seen' => 50000,
+        ]);
+
+        // Stok habis sebelum checkout dibuka.
+        $listing->update(['stock' => 0]);
+
+        $this->actingAs($buyer)
+            ->followingRedirects()
+            ->from(route('cart.index'))
+            ->get(route('checkout.create', ['seller' => $seller->id]))
+            ->assertOk()
+            ->assertSee('dusk="cart-errors"', false)
+            ->assertSee('Kipas Uji');
+    }
 }
