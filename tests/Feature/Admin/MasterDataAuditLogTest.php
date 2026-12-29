@@ -9,8 +9,11 @@ use App\Models\Listing;
 use App\Models\Material;
 use App\Models\ReferencePrice;
 use App\Models\User;
+use App\Services\CategoryService;
+use App\Services\MaterialService;
 use App\Support\RequestId;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +21,7 @@ use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\TabelPemakaianSementara;
 use Tests\TestCase;
+use Throwable;
 
 /**
  * Log audit (FR-021) untuk aksi admin atas kategori dan material (PBI-04).
@@ -84,6 +88,35 @@ class MasterDataAuditLogTest extends TestCase
         }
 
         $this->assertSame('Audit gagal ditulis.', $galat?->getMessage());
+        $this->assertDatabaseCount('audit_logs', 0);
+    }
+
+    /**
+     * Hapus lewat HTTP dengan insert audit SUCCESS yang gagal karena QueryException 23000 asli dari
+     * database (kolom wajib action dikosongkan). Baris REJECTED tetap bisa ditulis, jadi salah lapor
+     * "sudah dipakai" akan terlihat sebagai baris REJECTED dan MasterDataInUseException.
+     */
+    private function hapusDenganAudit23000(string $route, Model $data): ?Throwable
+    {
+        AuditLog::creating(function (AuditLog $audit) {
+            if ($audit->result === AuditLog::RESULT_SUCCESS) {
+                $audit->action = null;
+            }
+        });
+
+        try {
+            $this->sebagaiAdmin()->withoutExceptionHandling()->delete(route($route, $data));
+        } catch (Throwable $e) {
+            return $e;
+        }
+
+        return null;
+    }
+
+    private function assertGalatAudit23000(?Throwable $galat): void
+    {
+        $this->assertInstanceOf(QueryException::class, $galat);
+        $this->assertSame('23000', $galat->getCode());
         $this->assertDatabaseCount('audit_logs', 0);
     }
 
@@ -199,6 +232,15 @@ class MasterDataAuditLogTest extends TestCase
             ->withoutExceptionHandling()
             ->delete(route('admin.categories.destroy', $category)));
 
+        $this->assertModelExists($category);
+        $this->assertSame([ListingType::Preloved], $category->fresh()->listingTypes()->all());
+    }
+
+    public function test_hapus_kategori_dengan_audit_gagal_23000_tidak_dilaporkan_sudah_dipakai(): void
+    {
+        $category = Category::factory()->forTypes(ListingType::Preloved)->create();
+
+        $this->assertGalatAudit23000($this->hapusDenganAudit23000('admin.categories.destroy', $category));
         $this->assertModelExists($category);
         $this->assertSame([ListingType::Preloved], $category->fresh()->listingTypes()->all());
     }
@@ -320,6 +362,66 @@ class MasterDataAuditLogTest extends TestCase
             ->delete(route('admin.materials.destroy', $material)));
 
         $this->assertModelExists($material);
+    }
+
+    public function test_hapus_material_dengan_audit_gagal_23000_tidak_dilaporkan_sudah_dipakai(): void
+    {
+        $material = Material::factory()->create();
+
+        $this->assertGalatAudit23000($this->hapusDenganAudit23000('admin.materials.destroy', $material));
+        $this->assertModelExists($material);
+    }
+
+    // Nonaktifkan dan aktifkan (kategori dan material)
+
+    /**
+     * @return array<string, array{0: class-string<Model>, 1: string, 2: class-string, 3: string, 4: bool}>
+     */
+    public static function aksiStatus(): array
+    {
+        return [
+            'nonaktifkan kategori' => [Category::class, 'admin.categories.deactivate', CategoryService::class, 'deactivate', false],
+            'aktifkan kategori' => [Category::class, 'admin.categories.activate', CategoryService::class, 'activate', true],
+            'nonaktifkan material' => [Material::class, 'admin.materials.deactivate', MaterialService::class, 'deactivate', false],
+            'aktifkan material' => [Material::class, 'admin.materials.activate', MaterialService::class, 'activate', true],
+        ];
+    }
+
+    /**
+     * @param  class-string<Category|Material>  $model
+     */
+    #[DataProvider('aksiStatus')]
+    public function test_aksi_status_yang_diulang_hanya_tercatat_sekali(string $model, string $route, string $service, string $method, bool $tujuan): void
+    {
+        $data = $model::factory()->create(['is_active' => ! $tujuan]);
+
+        foreach ([1, 2] as $percobaan) {
+            $this->sebagaiAdmin()
+                ->patch(route($route, $data))
+                ->assertSessionHas('status');
+        }
+
+        $this->assertSame($tujuan, $data->fresh()->is_active);
+        $this->assertSame(1, AuditLog::count());
+    }
+
+    /**
+     * @param  class-string<Category|Material>  $model
+     * @param  class-string<CategoryService|MaterialService>  $service
+     */
+    #[DataProvider('aksiStatus')]
+    public function test_model_pemanggil_memuat_status_terbaru_walau_tidak_ada_yang_diubah(string $model, string $route, string $service, string $method, bool $tujuan): void
+    {
+        $this->actingAs($this->admin);
+        $usang = $model::factory()->create(['is_active' => ! $tujuan]);
+        // Tab lain sudah mengubah statusnya; $usang masih memuat status lama.
+        $model::query()->whereKey($usang->getKey())->update(['is_active' => $tujuan]);
+
+        app($service)->{$method}($usang);
+
+        $this->assertSame($tujuan, $usang->is_active);
+        $this->assertFalse($usang->isDirty());
+        $this->assertDatabaseCount('audit_logs', 0);
     }
 
     // Halaman Log Audit

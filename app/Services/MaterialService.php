@@ -81,20 +81,12 @@ class MaterialService
      */
     public function deactivate(Material $material): void
     {
-        DB::transaction(function () use ($material) {
-            $material->update(['is_active' => false]);
-
-            $this->audit('MATERIAL_DEACTIVATED', $material, __('master-data.materials.deactivated', ['name' => $material->name]));
-        });
+        $this->changeActive($material, false, 'MATERIAL_DEACTIVATED', 'master-data.materials.deactivated');
     }
 
     public function activate(Material $material): void
     {
-        DB::transaction(function () use ($material) {
-            $material->update(['is_active' => true]);
-
-            $this->audit('MATERIAL_ACTIVATED', $material, __('master-data.materials.activated', ['name' => $material->name]));
-        });
+        $this->changeActive($material, true, 'MATERIAL_ACTIVATED', 'master-data.materials.activated');
     }
 
     /**
@@ -111,19 +103,44 @@ class MaterialService
             throw $this->deletionRejected($material);
         }
 
+        $deleted = false;
+
         try {
-            DB::transaction(function () use ($material) {
+            DB::transaction(function () use ($material, &$deleted) {
                 $material->delete();
+                $deleted = true;
 
                 $this->audit('MATERIAL_DELETED', $material, __('master-data.materials.deleted', ['name' => $material->name]));
             });
         } catch (QueryException $e) {
-            if ($e->getCode() !== '23000') {
+            // Setelah material terhapus, error 23000 berasal dari penulisan audit, bukan dari data yang dipakai.
+            if ($deleted || $e->getCode() !== '23000') {
                 throw $e;
             }
 
             throw $this->deletionRejected($material, $e);
         }
+    }
+
+    /**
+     * Ubah is_active dengan baris terkunci (pola HubService::archive()). Bila statusnya sudah sesuai,
+     * tidak ada yang diubah atau dicatat. $material ikut memuat status terbaru dari database.
+     */
+    private function changeActive(Material $material, bool $active, string $action, string $messageKey): void
+    {
+        $attributes = DB::transaction(function () use ($material, $active, $action, $messageKey) {
+            $locked = Material::query()->whereKey($material->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->is_active !== $active) {
+                $locked->update(['is_active' => $active]);
+
+                $this->audit($action, $locked, __($messageKey, ['name' => $locked->name]));
+            }
+
+            return $locked->getAttributes();
+        });
+
+        $material->setRawAttributes($attributes, true);
     }
 
     /**

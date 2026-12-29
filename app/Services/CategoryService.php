@@ -106,20 +106,12 @@ class CategoryService
      */
     public function deactivate(Category $category): void
     {
-        DB::transaction(function () use ($category) {
-            $category->update(['is_active' => false]);
-
-            $this->audit('CATEGORY_DEACTIVATED', $category, __('master-data.categories.deactivated', ['name' => $category->name]));
-        });
+        $this->changeActive($category, false, 'CATEGORY_DEACTIVATED', 'master-data.categories.deactivated');
     }
 
     public function activate(Category $category): void
     {
-        DB::transaction(function () use ($category) {
-            $category->update(['is_active' => true]);
-
-            $this->audit('CATEGORY_ACTIVATED', $category, __('master-data.categories.activated', ['name' => $category->name]));
-        });
+        $this->changeActive($category, true, 'CATEGORY_ACTIVATED', 'master-data.categories.activated');
     }
 
     /**
@@ -136,20 +128,45 @@ class CategoryService
             throw $this->deletionRejected($category);
         }
 
+        $deleted = false;
+
         try {
-            DB::transaction(function () use ($category) {
+            DB::transaction(function () use ($category, &$deleted) {
                 $category->categoryListingTypes()->delete();
                 $category->delete();
+                $deleted = true;
 
                 $this->audit('CATEGORY_DELETED', $category, __('master-data.categories.deleted', ['name' => $category->name]));
             });
         } catch (QueryException $e) {
-            if ($e->getCode() !== '23000') {
+            // Setelah kategori terhapus, error 23000 berasal dari penulisan audit, bukan dari data yang dipakai.
+            if ($deleted || $e->getCode() !== '23000') {
                 throw $e;
             }
 
             throw $this->deletionRejected($category, $e);
         }
+    }
+
+    /**
+     * Ubah is_active dengan baris terkunci (pola HubService::archive()). Bila statusnya sudah sesuai,
+     * tidak ada yang diubah atau dicatat. $category ikut memuat status terbaru dari database.
+     */
+    private function changeActive(Category $category, bool $active, string $action, string $messageKey): void
+    {
+        $attributes = DB::transaction(function () use ($category, $active, $action, $messageKey) {
+            $locked = Category::query()->whereKey($category->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->is_active !== $active) {
+                $locked->update(['is_active' => $active]);
+
+                $this->audit($action, $locked, __($messageKey, ['name' => $locked->name]));
+            }
+
+            return $locked->getAttributes();
+        });
+
+        $category->setRawAttributes($attributes, true);
     }
 
     /**
