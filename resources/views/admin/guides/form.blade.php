@@ -2,7 +2,7 @@
     $selected = old('placements', $guide->exists ? $guide->placement_keys : []);
     $inputBase = 'w-full rounded-xl border px-4 py-3 text-base text-gray-900 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:border-transparent transition';
 @endphp
-<x-layouts.app>
+<x-layouts.app :page-title="$guide->exists ? __('guides.edit_title') : __('guides.create_title')">
     <div class="max-w-2xl">
         <div class="mb-4">
             <a class="inline-flex items-center text-sm font-semibold text-brand-600 hover:text-brand-700 transition-colors group" href="{{ route('admin.guides.index') }}">
