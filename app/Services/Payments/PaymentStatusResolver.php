@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\DB;
  * Perubahan status pesanan (batal/kedaluwarsa) dan pelepasan stok untuk pembayaran gagal
  * ditangani PBI-15; di sini hanya status pembayarannya yang dicatat.
  */
+
 class PaymentStatusResolver
 {
     public function __construct(
@@ -31,105 +32,211 @@ class PaymentStatusResolver
     public function process(PaymentEvent $event): void
     {
         DB::transaction(function () use ($event) {
-            $event = PaymentEvent::query()->lockForUpdate()->find($event->getKey());
-
-            if ($event === null || $event->process_status !== PaymentEvent::STATUS_PENDING) {
-                return;
-            }
-
-            $payment = Payment::query()
-                ->where('provider_ref', $event->provider_ref)
+            $lockedEvent = PaymentEvent::query()
                 ->lockForUpdate()
-                ->first();
+                ->find($event->getKey());
 
-            if ($payment === null) {
-                $this->finish($event, PaymentEvent::STATUS_IGNORED, 'Pembayaran tidak dikenal.');
-
+            if (
+                $lockedEvent === null ||
+                $lockedEvent->process_status !== PaymentEvent::STATUS_PENDING
+            ) {
                 return;
             }
 
-            $order = Order::query()->lockForUpdate()->findOrFail($payment->order_id);
-            $payload = $event->payload;
-
-            if ($this->amount($payload) !== $payment->gross_amount) {
-                $this->finish($event, PaymentEvent::STATUS_REJECTED, 'Nominal tidak cocok.', $payment);
-
-                return;
-            }
-
-            $incoming = $this->mapStatus($payload);
-
-            if ($incoming === PaymentStatus::Unknown) {
-                $this->finish($event, PaymentEvent::STATUS_IGNORED, 'Status tidak dikenal.', $payment);
-
-                return;
-            }
-
-            if ($payment->status === PaymentStatus::Paid) {
-                $this->finish($event, PaymentEvent::STATUS_PROCESSED, 'Sudah lunas; notifikasi diabaikan.', $payment);
-
-                return;
-            }
-
-            match (true) {
-                $incoming === PaymentStatus::Paid => $this->settle($event, $payment, $order, $payload),
-                $incoming === PaymentStatus::Pending => $this->markPending($event, $payment),
-                default => $this->markFailure($event, $payment, $incoming),
-            };
+            $this->processPendingEvent($lockedEvent);
         });
+    }
+
+    private function processPendingEvent(PaymentEvent $event): void
+    {
+        $payment = Payment::query()
+            ->where('provider_ref', $event->provider_ref)
+            ->lockForUpdate()
+            ->first();
+
+        if ($payment === null) {
+            $this->finish(
+                $event,
+                PaymentEvent::STATUS_IGNORED,
+                'Pembayaran tidak dikenal.'
+            );
+
+            return;
+        }
+
+        $order = Order::query()
+            ->lockForUpdate()
+            ->findOrFail($payment->order_id);
+
+        $payload = $event->payload;
+
+        if (! $this->isAmountValid($payload, $payment)) {
+            $this->finish(
+                $event,
+                PaymentEvent::STATUS_REJECTED,
+                'Nominal tidak cocok.',
+                $payment
+            );
+
+            return;
+        }
+
+        $incoming = $this->mapStatus($payload);
+
+        if ($incoming === PaymentStatus::Unknown) {
+            $this->finish(
+                $event,
+                PaymentEvent::STATUS_IGNORED,
+                'Status tidak dikenal.',
+                $payment
+            );
+
+            return;
+        }
+
+        if ($payment->status === PaymentStatus::Paid) {
+            $this->finish(
+                $event,
+                PaymentEvent::STATUS_PROCESSED,
+                'Sudah lunas; notifikasi diabaikan.',
+                $payment
+            );
+
+            return;
+        }
+
+        $this->handlePaymentStatus(
+            $event,
+            $payment,
+            $order,
+            $payload,
+            $incoming
+        );
+    }
+
+    private function handlePaymentStatus(
+        PaymentEvent $event,
+        Payment $payment,
+        Order $order,
+        array $payload,
+        PaymentStatus $incoming
+    ): void {
+        match ($incoming) {
+            PaymentStatus::Paid => $this->settle(
+                $event,
+                $payment,
+                $order,
+                $payload
+            ),
+            PaymentStatus::Pending => $this->markPending(
+                $event,
+                $payment
+            ),
+            default => $this->markFailure(
+                $event,
+                $payment,
+                $incoming
+            ),
+        };
     }
 
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function settle(PaymentEvent $event, Payment $payment, Order $order, array $payload): void
-    {
-        $canSettle = ! $payment->status->isFailure()
-            && in_array($order->status, [Order::STATUS_PENDING_PAYMENT, Order::STATUS_PAYMENT_REVIEW], true);
-
-        if ($canSettle) {
-            $payment->update([
-                'status' => PaymentStatus::Paid,
-                'paid_at' => now(),
-                'method' => is_scalar($payload['payment_type'] ?? null) ? (string) $payload['payment_type'] : null,
-            ]);
-
-            $previousStatus = $order->status;
-
-            $order->update([
-                'status' => Order::STATUS_PAID,
-                'paid_at' => now(),
-            ]);
-
-            $this->history->record(
-                $order,
-                $previousStatus,
-                Order::STATUS_PAID,
-                'Pembayaran berhasil dikonfirmasi.'
-            );
-
-            // Kirim notifikasi pembayaran berhasil ke pembeli.
-            if ($order->buyer) {
-                NotificationSender::send(
-                    $order->buyer,
-                    new PaymentPaidNotification($order)
-                );
-            }
-
-            // Kirim notifikasi pembayaran berhasil ke penjual.
-            if ($order->seller) {
-                NotificationSender::send(
-                    $order->seller,
-                    new PaymentPaidNotification($order)
-                );
-            }
-
-            $this->finish($event, PaymentEvent::STATUS_PROCESSED, 'Pembayaran lunas.', $payment);
+    private function settle(
+        PaymentEvent $event,
+        Payment $payment,
+        Order $order,
+        array $payload
+    ): void {
+        if (! $this->canSettle($payment, $order)) {
+            $this->markPaymentForReview($event, $payment, $order);
 
             return;
         }
 
-        // Pembayaran datang setelah pesanan dibatalkan/kedaluwarsa atau pembayaran sudah gagal.
+        $this->updatePaymentAsPaid($payment, $payload);
+
+        $this->updateOrderAsPaid($order);
+
+        $this->sendPaidNotifications($order);
+
+        $this->finish(
+            $event,
+            PaymentEvent::STATUS_PROCESSED,
+            'Pembayaran lunas.',
+            $payment
+        );
+    }
+
+    private function canSettle(Payment $payment, Order $order): bool
+    {
+        return ! $payment->status->isFailure()
+            && in_array(
+                $order->status,
+                [
+                    Order::STATUS_PENDING_PAYMENT,
+                    Order::STATUS_PAYMENT_REVIEW,
+                ],
+                true
+            );
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function updatePaymentAsPaid(
+        Payment $payment,
+        array $payload
+    ): void {
+        $payment->update([
+            'status' => PaymentStatus::Paid,
+            'paid_at' => now(),
+            'method' => is_scalar($payload['payment_type'] ?? null)
+                ? (string) $payload['payment_type']
+                : null,
+        ]);
+    }
+
+    private function updateOrderAsPaid(Order $order): void
+    {
+        $previousStatus = $order->status;
+
+        $order->update([
+            'status' => Order::STATUS_PAID,
+            'paid_at' => now(),
+        ]);
+
+        $this->history->record(
+            $order,
+            $previousStatus,
+            Order::STATUS_PAID,
+            'Pembayaran berhasil dikonfirmasi.'
+        );
+    }
+
+    private function sendPaidNotifications(Order $order): void
+    {
+        if ($order->buyer) {
+            NotificationSender::send(
+                $order->buyer,
+                new PaymentPaidNotification($order)
+            );
+        }
+
+        if ($order->seller) {
+            NotificationSender::send(
+                $order->seller,
+                new PaymentPaidNotification($order)
+            );
+        }
+    }
+
+    private function markPaymentForReview(
+        PaymentEvent $event,
+        Payment $payment,
+        Order $order
+    ): void {
         $previousStatus = $order->status;
 
         $order->update([
@@ -148,23 +255,47 @@ class PaymentStatusResolver
             new PaymentPendingNotification($order)
         );
 
-        $this->finish($event, PaymentEvent::STATUS_PROCESSED, 'Pembayaran terlambat; pesanan perlu ditinjau.', $payment);
+        $this->finish(
+            $event,
+            PaymentEvent::STATUS_PROCESSED,
+            'Pembayaran terlambat; pesanan perlu ditinjau.',
+            $payment
+        );
     }
 
-    private function markPending(PaymentEvent $event, Payment $payment): void
-    {
+    private function markPending(
+        PaymentEvent $event,
+        Payment $payment
+    ): void {
         if ($payment->status === PaymentStatus::Unknown) {
-            $payment->update(['status' => PaymentStatus::Pending]);
+            $payment->update([
+                'status' => PaymentStatus::Pending,
+            ]);
         }
 
-        $this->finish($event, PaymentEvent::STATUS_PROCESSED, 'Menunggu pembayaran.', $payment);
+        $this->finish(
+            $event,
+            PaymentEvent::STATUS_PROCESSED,
+            'Menunggu pembayaran.',
+            $payment
+        );
     }
 
-    private function markFailure(PaymentEvent $event, Payment $payment, PaymentStatus $incoming): void
-    {
-        $payment->update(['status' => $incoming]);
+    private function markFailure(
+        PaymentEvent $event,
+        Payment $payment,
+        PaymentStatus $incoming
+    ): void {
+        $payment->update([
+            'status' => $incoming,
+        ]);
 
-        $this->finish($event, PaymentEvent::STATUS_PROCESSED, 'Pembayaran '.strtolower($incoming->value).'.', $payment);
+        $this->finish(
+            $event,
+            PaymentEvent::STATUS_PROCESSED,
+            'Pembayaran '.strtolower($incoming->value).'.',
+            $payment
+        );
     }
 
     /**
@@ -177,7 +308,9 @@ class PaymentStatusResolver
 
         return match ($status) {
             'settlement' => PaymentStatus::Paid,
-            'capture' => $fraud === 'accept' ? PaymentStatus::Paid : PaymentStatus::Pending,
+            'capture' => $fraud === 'accept'
+                ? PaymentStatus::Paid
+                : PaymentStatus::Pending,
             'pending' => PaymentStatus::Pending,
             'deny', 'failure' => PaymentStatus::Failed,
             'cancel' => PaymentStatus::Cancelled,
@@ -191,13 +324,28 @@ class PaymentStatusResolver
      */
     private function amount(array $payload): int
     {
-        return isset($payload['gross_amount']) && is_numeric($payload['gross_amount'])
-            ? (int) round((float) $payload['gross_amount'])
-            : -1;
+        return isset($payload['gross_amount'])
+            && is_numeric($payload['gross_amount'])
+                ? (int) round((float) $payload['gross_amount'])
+                : -1;
     }
 
-    private function finish(PaymentEvent $event, string $status, string $note, ?Payment $payment = null): void
-    {
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function isAmountValid(
+        array $payload,
+        Payment $payment
+    ): bool {
+        return $this->amount($payload) === $payment->gross_amount;
+    }
+
+    private function finish(
+        PaymentEvent $event,
+        string $status,
+        string $note,
+        ?Payment $payment = null
+    ): void {
         $event->update([
             'payment_id' => $payment?->getKey() ?? $event->payment_id,
             'process_status' => $status,
