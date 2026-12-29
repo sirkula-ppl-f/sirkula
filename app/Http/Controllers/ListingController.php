@@ -14,6 +14,8 @@ use App\Models\HubMembership;
 use App\Models\Listing;
 use App\Models\Material;
 use App\Models\Region;
+use App\Rules\ActiveCategoryForType;
+use App\Rules\ActiveMaterial;
 use App\Services\ListingPhotoService;
 use App\Services\ReferencePriceService;
 use App\Support\IndonesianFormat;
@@ -22,6 +24,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\MessageBag;
 use Throwable;
 
 class ListingController extends Controller
@@ -130,9 +134,38 @@ class ListingController extends Controller
                 ->withErrors(['hub_id' => __('hub-membership.validation.approved_required', [], 'id')]);
         }
 
+        $kesalahan = $this->kesalahanDataMaster($listing);
+
+        if ($kesalahan->isNotEmpty()) {
+            return redirect()->route('listings.edit', $listing)->withErrors($kesalahan);
+        }
+
         $listing->update(['review_status' => 'PENDING_REVIEW']);
 
         return redirect()->route('listings.index')->with('status', 'Listing diajukan ke Hub.');
+    }
+
+    /**
+     * Kategori draf harus masih aktif dan berlaku untuk tipenya; material (khusus daur ulang) harus
+     * masih aktif (PBI-04). Data master bisa dinonaktifkan admin setelah draf disimpan.
+     */
+    private function kesalahanDataMaster(Listing $listing): MessageBag
+    {
+        // listing_type nullable di database; fallback sama dengan StoreListingRequest::tipeListing().
+        $tipe = ListingType::tryFrom((string) $listing->listing_type) ?? ListingType::Preloved;
+
+        $aturan = ['kategori_id' => ['bail', 'required', new ActiveCategoryForType($tipe)]];
+
+        if ($tipe === ListingType::Recyclable) {
+            $aturan['material_id'] = ['bail', 'required', new ActiveMaterial];
+        }
+
+        return Validator::make(
+            ['kategori_id' => $listing->category_id, 'material_id' => $listing->material_id],
+            $aturan,
+            [],
+            ['kategori_id' => 'kategori', 'material_id' => 'jenis material'],
+        )->errors();
     }
 
     public function archive(Listing $listing)
