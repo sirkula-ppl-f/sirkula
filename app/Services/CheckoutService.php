@@ -76,20 +76,10 @@ class CheckoutService
         string $checkoutKey,
         string $previewHash
     ): Order {
+        $this->validateCheckoutInput($checkoutKey, $previewHash);
+
         $checkoutKey = trim($checkoutKey);
         $previewHash = strtolower(trim($previewHash));
-
-        if ($checkoutKey === '' || strlen($checkoutKey) > 100) {
-            throw ValidationException::withMessages([
-                'checkout_key' => 'Kunci checkout tidak valid.',
-            ]);
-        }
-
-        if (! preg_match('/\A[a-f0-9]{64}\z/', $previewHash)) {
-            throw ValidationException::withMessages([
-                'preview_hash' => 'Data preview checkout tidak valid. Silakan muat ulang halaman.',
-            ]);
-        }
 
         try {
             return DB::transaction(function () use (
@@ -98,19 +88,15 @@ class CheckoutService
                 $checkoutKey,
                 $previewHash
             ) {
-                $existingOrder = Order::query()
-                    ->where('checkout_key', $checkoutKey)
-                    ->first();
+                $existingOrder = $this->getExistingOrderForRequest(
+                    $checkoutKey,
+                    $buyer,
+                    $sellerId,
+                    $previewHash
+                );
 
                 if ($existingOrder) {
-                    $this->ensureSameCheckoutRequest(
-                        $existingOrder,
-                        $buyer,
-                        $sellerId,
-                        $previewHash
-                    );
-
-                    return $existingOrder->load('items');
+                    return $existingOrder;
                 }
 
                 $cartItems = $this->getSellerCart(
@@ -119,134 +105,267 @@ class CheckoutService
                     lockForUpdate: true
                 );
 
-                if ($cartItems->isEmpty()) {
-                    throw ValidationException::withMessages([
-                        'cart' => 'Keranjang untuk penjual ini kosong.',
-                    ]);
-                }
+                $this->ensureCartIsNotEmpty($cartItems);
 
-                $preparedItems = collect();
-
-                foreach ($cartItems as $cartItem) {
-                    $listing = Listing::query()
-                        ->whereKey($cartItem->listing_id)
-                        ->lockForUpdate()
-                        ->with(['seller', 'hub'])
-                        ->first();
-
-                    if (! $listing) {
-                        throw ValidationException::withMessages([
-                            'cart' => 'Salah satu barang sudah tidak tersedia.',
-                        ]);
-                    }
-
-                    if ((int) $listing->user_id !== $sellerId) {
-                        throw ValidationException::withMessages([
-                            'cart' => 'Barang tidak sesuai dengan penjual yang dipilih.',
-                        ]);
-                    }
-
-                    $quantity = (int) $cartItem->quantity;
-
-                    $this->validateListing(
-                        $buyer,
-                        $listing,
-                        $quantity
-                    );
-
-                    $unitPrice = (int) $listing->price;
-
-                    $preparedItems->push([
-                        'cart_item' => $cartItem,
-                        'listing' => $listing,
-                        'listing_id' => (int) $listing->id,
-                        'title' => $listing->title,
-                        'type' => $this->listingTypeValue($listing->listing_type),
-                        'quantity' => $quantity,
-                        'unit_price' => $unitPrice,
-                        'subtotal' => $unitPrice * $quantity,
-                    ]);
-                }
+                $preparedItems = $this->prepareCheckoutItems(
+                    $buyer,
+                    $sellerId,
+                    $cartItems
+                );
 
                 $currentHash = $this->generateCheckoutHash($preparedItems);
 
-                if (! hash_equals($previewHash, $currentHash)) {
-                    throw ValidationException::withMessages([
-                        'checkout' => 'Harga atau isi keranjang berubah. Silakan periksa kembali checkout sebelum melanjutkan.',
-                    ]);
-                }
+                $this->ensurePreviewIsCurrent($previewHash, $currentHash);
 
-                $total = $preparedItems->sum('subtotal');
-
-                $order = Order::query()->create([
-                    'checkout_key' => $checkoutKey,
-                    'checkout_hash' => $currentHash,
-                    'order_number' => 'SRK-'.strtoupper(bin2hex(random_bytes(8))),
-                    'buyer_id' => $buyer->id,
-                    'seller_id' => $sellerId,
-                    'total' => $total,
-                    'status' => Order::STATUS_PENDING_PAYMENT,
-                    'expires_at' => now()->addHours(24),
-                ]);
-
-                // Catat status pertama pesanan.
-                $this->history->record(
-                    $order,
-                    null,
-                    Order::STATUS_PENDING_PAYMENT,
-                    'Pesanan dibuat dan menunggu pembayaran.'
+                $order = $this->createOrder(
+                    $buyer,
+                    $sellerId,
+                    $checkoutKey,
+                    $currentHash,
+                    $preparedItems
                 );
 
-                foreach ($preparedItems as $item) {
-                    /** @var Listing $listing */
-                    $listing = $item['listing'];
-
-                    /** @var CartItem $cartItem */
-                    $cartItem = $item['cart_item'];
-
-                    $cartItem->update([
-                        'price_seen' => $item['unit_price'],
-                    ]);
-
-                    OrderItem::query()->create([
-                        'order_id' => $order->id,
-                        'listing_id' => $listing->id,
-                        'title_snapshot' => $item['title'],
-                        'type_snapshot' => $item['type'],
-                        'unit_price' => $item['unit_price'],
-                        'weight_per_unit_snapshot' => null,
-                        'quantity' => $item['quantity'],
-                        'subtotal' => $item['subtotal'],
-                    ]);
-
-                    $listing->decrement('stock', $item['quantity']);
-                }
-
-                CartItem::query()
-                    ->where('user_id', $buyer->id)
-                    ->whereIn('id', $cartItems->pluck('id'))
-                    ->delete();
+                $this->saveOrderItems($order, $preparedItems);
+                $this->clearPurchasedCart($buyer, $cartItems);
 
                 return $order->load('items');
             });
         } catch (QueryException $exception) {
-            $existingOrder = Order::query()
-                ->where('checkout_key', $checkoutKey)
-                ->first();
+            $existingOrder = $this->getExistingOrderForRequest(
+                $checkoutKey,
+                $buyer,
+                $sellerId,
+                $previewHash
+            );
 
             if ($existingOrder) {
-                $this->ensureSameCheckoutRequest(
-                    $existingOrder,
-                    $buyer,
-                    $sellerId,
-                    $previewHash
-                );
-
-                return $existingOrder->load('items');
+                return $existingOrder;
             }
 
             throw $exception;
         }
+    }
+
+    /**
+     * Memvalidasi input checkout sebelum transaksi.
+     */
+    private function validateCheckoutInput(
+        string $checkoutKey,
+        string $previewHash
+    ): void {
+        if (trim($checkoutKey) === '' || strlen(trim($checkoutKey)) > 100) {
+            throw ValidationException::withMessages([
+                'checkout_key' => 'Kunci checkout tidak valid.',
+            ]);
+        }
+
+        if (! preg_match('/\A[a-f0-9]{64}\z/i', trim($previewHash))) {
+            throw ValidationException::withMessages([
+                'preview_hash' => 'Data preview checkout tidak valid. Silakan muat ulang halaman.',
+            ]);
+        }
+    }
+
+    /**
+     * Mengambil order berdasarkan checkout key.
+     */
+    private function findExistingOrder(string $checkoutKey): ?Order
+    {
+        return Order::query()
+            ->where('checkout_key', $checkoutKey)
+            ->first();
+    }
+
+    /**
+     * Memastikan checkout key tidak digunakan untuk permintaan berbeda.
+     */
+    private function getExistingOrderForRequest(
+        string $checkoutKey,
+        User $buyer,
+        int $sellerId,
+        string $previewHash
+    ): ?Order {
+        $existingOrder = $this->findExistingOrder($checkoutKey);
+
+        if (! $existingOrder) {
+            return null;
+        }
+
+        $this->ensureSameCheckoutRequest(
+            $existingOrder,
+            $buyer,
+            $sellerId,
+            $previewHash
+        );
+
+        return $existingOrder->load('items');
+    }
+
+    /**
+     * Memastikan keranjang memiliki barang untuk diproses.
+     */
+    private function ensureCartIsNotEmpty(Collection $cartItems): void
+    {
+        if ($cartItems->isEmpty()) {
+            throw ValidationException::withMessages([
+                'cart' => 'Keranjang untuk penjual ini kosong.',
+            ]);
+        }
+    }
+
+    /**
+     * Menyiapkan dan memvalidasi seluruh item checkout.
+     */
+    private function prepareCheckoutItems(
+        User $buyer,
+        int $sellerId,
+        Collection $cartItems
+    ): Collection {
+        return $cartItems->map(function (CartItem $cartItem) use (
+            $buyer,
+            $sellerId
+        ) {
+            return $this->prepareCheckoutItem(
+                $buyer,
+                $sellerId,
+                $cartItem
+            );
+        });
+    }
+
+    /**
+     * Mengunci listing dan menyiapkan satu item checkout.
+     */
+    private function prepareCheckoutItem(
+        User $buyer,
+        int $sellerId,
+        CartItem $cartItem
+    ): array {
+        $listing = Listing::query()
+            ->whereKey($cartItem->listing_id)
+            ->lockForUpdate()
+            ->with(['seller', 'hub'])
+            ->first();
+
+        if (! $listing) {
+            throw ValidationException::withMessages([
+                'cart' => 'Salah satu barang sudah tidak tersedia.',
+            ]);
+        }
+
+        if ((int) $listing->user_id !== $sellerId) {
+            throw ValidationException::withMessages([
+                'cart' => 'Barang tidak sesuai dengan penjual yang dipilih.',
+            ]);
+        }
+
+        $quantity = (int) $cartItem->quantity;
+
+        $this->validateListing($buyer, $listing, $quantity);
+
+        $unitPrice = (int) $listing->price;
+
+        return [
+            'cart_item' => $cartItem,
+            'listing' => $listing,
+            'listing_id' => (int) $listing->id,
+            'title' => $listing->title,
+            'type' => $this->listingTypeValue($listing->listing_type),
+            'quantity' => $quantity,
+            'unit_price' => $unitPrice,
+            'subtotal' => $unitPrice * $quantity,
+        ];
+    }
+
+    /**
+     * Memastikan data checkout belum berubah sejak preview.
+     */
+    private function ensurePreviewIsCurrent(
+        string $previewHash,
+        string $currentHash
+    ): void {
+        if (! hash_equals($previewHash, $currentHash)) {
+            throw ValidationException::withMessages([
+                'checkout' => 'Harga atau isi keranjang berubah. Silakan periksa kembali checkout sebelum melanjutkan.',
+            ]);
+        }
+    }
+
+    /**
+     * Membuat order dan mencatat status awal.
+     */
+    private function createOrder(
+        User $buyer,
+        int $sellerId,
+        string $checkoutKey,
+        string $currentHash,
+        Collection $preparedItems
+    ): Order {
+        $order = Order::query()->create([
+            'checkout_key' => $checkoutKey,
+            'checkout_hash' => $currentHash,
+            'order_number' => 'SRK-'.strtoupper(bin2hex(random_bytes(8))),
+            'buyer_id' => $buyer->id,
+            'seller_id' => $sellerId,
+            'total' => $preparedItems->sum('subtotal'),
+            'status' => Order::STATUS_PENDING_PAYMENT,
+            'expires_at' => now()->addHours(24),
+        ]);
+
+        $this->history->record(
+            $order,
+            null,
+            Order::STATUS_PENDING_PAYMENT,
+            'Pesanan dibuat dan menunggu pembayaran.'
+        );
+
+        return $order;
+    }
+
+    /**
+     * Menyimpan item order dan mengurangi stok listing.
+     */
+    private function saveOrderItems(
+        Order $order,
+        Collection $preparedItems
+    ): void {
+        foreach ($preparedItems as $item) {
+            /** @var Listing $listing */
+            $listing = $item['listing'];
+
+            /** @var CartItem $cartItem */
+            $cartItem = $item['cart_item'];
+
+            $cartItem->update([
+                'price_seen' => $item['unit_price'],
+            ]);
+
+            OrderItem::query()->create([
+                'order_id' => $order->id,
+                'listing_id' => $listing->id,
+                'title_snapshot' => $item['title'],
+                'type_snapshot' => $item['type'],
+                'unit_price' => $item['unit_price'],
+                'weight_per_unit_snapshot' => $listing->weight_per_lot_kg,
+                'quantity' => $item['quantity'],
+                'subtotal' => $item['subtotal'],
+            ]);
+
+            $listing->decrement('stock', $item['quantity']);
+        }
+    }
+
+    /**
+     * Menghapus item keranjang yang sudah berhasil di-checkout.
+     */
+    private function clearPurchasedCart(
+        User $buyer,
+        Collection $cartItems
+    ): void {
+        CartItem::query()
+            ->where('user_id', $buyer->id)
+            ->whereIn('id', $cartItems->pluck('id'))
+            ->delete();
     }
 
     private function ensureSameCheckoutRequest(

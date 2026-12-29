@@ -5,9 +5,10 @@
         </p>
     </div>
 
-    <section class="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200"
-        dusk="order-detail">
-
+    <section
+        class="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200"
+        dusk="order-detail"
+    >
         <div class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-4">
             <div>
                 <p class="text-xs text-gray-500">Nomor pesanan</p>
@@ -19,10 +20,10 @@
                 </p>
             </div>
 
-            <span class="rounded-md bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700"
-                dusk="order-status">
-                {{ str_replace('_', ' ', $order->status) }}
-            </span>
+            <x-orders.status-badge
+                :status="$order->status"
+                dusk="order-status"
+            />
         </div>
 
         <div class="grid gap-4 border-b border-gray-100 py-4 sm:grid-cols-2">
@@ -42,7 +43,9 @@
         </div>
 
         <div class="border-b border-gray-100 py-4">
-            <h3 class="mb-3 text-sm font-semibold text-gray-900">Rincian pesanan</h3>
+            <h3 class="mb-3 text-sm font-semibold text-gray-900">
+                Rincian pesanan
+            </h3>
 
             <div class="space-y-3">
                 @foreach ($order->items as $item)
@@ -52,7 +55,7 @@
                                 {{ $item->title_snapshot }}
                             </p>
                             <p class="mt-1 text-xs text-gray-500">
-                                {{ $item->quantity }} ×
+                                {{ $item->quantity }} &times;
                                 Rp{{ number_format($item->unit_price, 0, ',', '.') }}
                             </p>
                         </div>
@@ -65,7 +68,9 @@
             </div>
 
             <div class="mt-4 flex justify-between border-t border-gray-100 pt-3">
-                <span class="text-sm font-medium text-gray-700">Total transaksi</span>
+                <span class="text-sm font-medium text-gray-700">
+                    Total transaksi
+                </span>
                 <span class="text-lg font-bold text-brand-700" dusk="order-total">
                     Rp{{ number_format($order->total, 0, ',', '.') }}
                 </span>
@@ -82,18 +87,22 @@
         @endif
 
         <div class="border-b border-gray-100 py-4">
-            <h3 class="mb-3 text-sm font-semibold text-gray-900">Timeline pesanan</h3>
+            <h3 class="mb-3 text-sm font-semibold text-gray-900">
+                Timeline pesanan
+            </h3>
 
             @forelse ($order->statusHistories as $history)
                 <div class="relative border-l-2 border-gray-200 pb-4 pl-4 last:pb-0">
                     <span class="absolute -left-[5px] top-1 h-2 w-2 rounded-full bg-brand-600"></span>
 
                     <p class="text-sm font-semibold text-gray-900">
-                        {{ str_replace('_', ' ', $history->to_status) }}
+                        <x-orders.status-badge :status="$history->to_status" />
                     </p>
 
                     @if ($history->note)
-                        <p class="mt-1 text-xs text-gray-600">{{ $history->note }}</p>
+                        <p class="mt-1 text-xs text-gray-600">
+                            {{ $history->note }}
+                        </p>
                     @endif
 
                     <p class="mt-1 text-xs text-gray-400">
@@ -109,7 +118,9 @@
 
         @if ($order->payment)
             <div class="border-b border-gray-100 py-4">
-                <h3 class="mb-2 text-sm font-semibold text-gray-900">Informasi pembayaran</h3>
+                <h3 class="mb-2 text-sm font-semibold text-gray-900">
+                    Informasi pembayaran
+                </h3>
                 <p class="text-sm text-gray-600">
                     Status pembayaran:
                     <span class="font-medium text-gray-900">
@@ -127,21 +138,37 @@
         @endif
 
         <div class="mt-5 flex flex-wrap gap-3">
+            @if ($isBuyer && $order->isPayable())
+                <a
+                    href="{{ route('payments.show', $order->id) }}"
+                    class="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
+                    dusk="continue-payment"
+                >
+                    Lanjutkan Pembayaran
+                </a>
+            @endif
+
             @if ($isBuyer && $order->status === \App\Models\Order::STATUS_PAID)
-                <a href="{{ route('orders.receipt', $order->id) }}"
-                    class="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800">
+                <a
+                    href="{{ route('orders.receipt', $order->id) }}"
+                    class="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
+                >
                     Lihat bukti transaksi
                 </a>
             @endif
 
             @if ($isBuyer)
-                <a href="{{ route('orders.buyer.index') }}"
-                    class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                <a
+                    href="{{ route('orders.buyer.index') }}"
+                    class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
                     Kembali ke riwayat pembelian
                 </a>
             @else
-                <a href="{{ route('orders.seller.index') }}"
-                    class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                <a
+                    href="{{ route('orders.seller.index') }}"
+                    class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
                     Kembali ke riwayat penjualan
                 </a>
             @endif

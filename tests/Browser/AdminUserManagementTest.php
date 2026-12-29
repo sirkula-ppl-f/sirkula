@@ -3,6 +3,7 @@
 namespace Tests\Browser;
 
 use App\Enums\UserStatus;
+use App\Models\AuditLog;
 use App\Models\User;
 use Facebook\WebDriver\Chrome\ChromeDevToolsDriver;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
@@ -133,6 +134,84 @@ class AdminUserManagementTest extends DuskTestCase
 
                 $browser->click('@dialog-cancel-button')
                     ->waitUntilMissing('@confirm-status-dialog');
+            } finally {
+                $devTools->execute('Emulation.clearDeviceMetricsOverride');
+            }
+        });
+    }
+
+    public function test_admin_dapat_menelusuri_dan_memfilter_log_audit_aktivitas(): void
+    {
+        $admin = User::factory()->admin()->create([
+            'name' => 'Admin Auditor',
+            'email' => 'auditor@sirkula.test',
+        ]);
+        $warga = User::factory()->create([
+            'name' => 'Citra Lestari',
+            'email' => 'citra@sirkula.test',
+        ]);
+
+        AuditLog::create([
+            'user_id' => $admin->id,
+            'action' => 'USER_SUSPENDED',
+            'entity_type' => User::class,
+            'entity_id' => $warga->id,
+            'result' => AuditLog::RESULT_SUCCESS,
+            'request_id' => 'req-dusk-success-01',
+            'reason' => 'Penangguhan terverifikasi oleh auditor.',
+            'created_at' => now(),
+        ]);
+
+        AuditLog::create([
+            'user_id' => $admin->id,
+            'action' => 'USER_SUSPENDED',
+            'entity_type' => User::class,
+            'entity_id' => $admin->id,
+            'result' => AuditLog::RESULT_REJECTED,
+            'request_id' => 'req-dusk-reject-02',
+            'reason' => 'Anda tidak dapat menangguhkan akun Anda sendiri.',
+            'created_at' => now()->subMinute(),
+        ]);
+
+        $this->browse(function (Browser $browser) use ($admin) {
+            $browser->resize(1280, 800)
+                ->loginAs($admin)
+                ->visit(route('admin.users.index'))
+                ->click('@view-audit-logs')
+                ->waitForLocation('/admin/log-audit')
+                ->assertSee('Log Audit Aktivitas')
+                ->assertSee('Penangguhan terverifikasi oleh auditor.')
+                ->assertSee('Anda tidak dapat menangguhkan akun Anda sendiri.')
+                ->select('@audit-result-filter', AuditLog::RESULT_REJECTED)
+                ->click('@audit-filter-submit')
+                ->waitForLocation('/admin/log-audit')
+                ->assertSee('Anda tidak dapat menangguhkan akun Anda sendiri.')
+                ->assertDontSee('Penangguhan terverifikasi oleh auditor.')
+                ->click('@audit-filter-reset')
+                ->waitForLocation('/admin/log-audit')
+                ->type('@audit-search-input', 'req-dusk-success-01')
+                ->click('@audit-filter-submit')
+                ->waitForLocation('/admin/log-audit')
+                ->assertSee('Penangguhan terverifikasi oleh auditor.')
+                ->assertDontSee('Anda tidak dapat menangguhkan akun Anda sendiri.');
+
+            $devTools = new ChromeDevToolsDriver($browser->driver);
+            $devTools->execute('Emulation.setDeviceMetricsOverride', [
+                'width' => 360,
+                'height' => 740,
+                'deviceScaleFactor' => 1,
+                'mobile' => true,
+            ]);
+
+            try {
+                $browser->visit(route('admin.audit-logs.index'))
+                    ->assertVisible('@audit-table-region');
+
+                [$scrollWidth, $innerWidth] = $browser->script(
+                    'return [document.documentElement.scrollWidth, window.innerWidth];'
+                )[0];
+
+                $this->assertLessThanOrEqual($innerWidth, $scrollWidth);
             } finally {
                 $devTools->execute('Emulation.clearDeviceMetricsOverride');
             }

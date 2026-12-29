@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class OrderHistoryController extends Controller
@@ -13,19 +14,21 @@ class OrderHistoryController extends Controller
      */
     public function buyerIndex(Request $request): View
     {
+        $status = $this->validatedStatus($request);
+
         $query = $request->user()
             ->buyerOrders()
             ->with(['seller', 'items', 'payment'])
             ->latest();
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->input('status'));
+        if ($status !== null) {
+            $query->where('status', $status);
         }
 
         return view('orders.buyer-index', [
             'orders' => $query->paginate(10)->withQueryString(),
             'statuses' => $this->statuses(),
-            'selectedStatus' => $request->input('status'),
+            'selectedStatus' => $status,
         ]);
     }
 
@@ -34,19 +37,21 @@ class OrderHistoryController extends Controller
      */
     public function sellerIndex(Request $request): View
     {
+        $status = $this->validatedStatus($request);
+
         $query = $request->user()
             ->sellerOrders()
             ->with(['buyer', 'items', 'payment'])
             ->latest();
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->input('status'));
+        if ($status !== null) {
+            $query->where('status', $status);
         }
 
         return view('orders.seller-index', [
             'orders' => $query->paginate(10)->withQueryString(),
             'statuses' => $this->statuses(),
-            'selectedStatus' => $request->input('status'),
+            'selectedStatus' => $status,
         ]);
     }
 
@@ -91,6 +96,23 @@ class OrderHistoryController extends Controller
         return view('orders.receipt', [
             'order' => $orderData,
         ]);
+    }
+
+    /**
+     * Memvalidasi filter status dari query parameter.
+     */
+    private function validatedStatus(Request $request): ?string
+    {
+        $validated = $request->validate([
+            'status' => [
+                'sometimes',
+                'nullable',
+                'string',
+                Rule::in($this->statuses()),
+            ],
+        ]);
+
+        return $validated['status'] ?? null;
     }
 
     /**

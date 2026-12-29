@@ -19,12 +19,23 @@ class ExampleTest extends DuskTestCase
                 ->assertTitle(config('app.name'))
                 ->assertSee('Ubah Barang Bekas & Material Daur Ulang Menjadi Nilai Baru')
                 ->assertSee('Pratinjau Katalog Sirkula')
+                ->assertDontSee('Foto produk')
+                ->assertPresent('#sirkula-hero-dots')
                 ->assertVisible('@nav-brand')
                 ->assertVisible('@hero-catalog-cta')
                 ->assertVisible('@pillar-preloved')
                 ->assertVisible('@pillar-recyclable')
-                ->assertVisible('@pillar-upcycle')
-                ->click('@showcase-filter-recyclable')
+                ->assertVisible('@pillar-upcycle');
+
+            $browser->script('window.scrollTo(0, document.body.scrollHeight);');
+            $browser->waitUsing(5, 100, function () use ($browser): bool {
+                return (bool) $browser->script(
+                    "const imgs = Array.from(document.querySelectorAll('img[src*=\"images/landing/\"]'));"
+                    .'return imgs.length === 7 && imgs.every((img) => img.complete && img.naturalWidth > 0);'
+                )[0];
+            });
+
+            $browser->click('@showcase-filter-recyclable')
                 ->assertSee('Botol PET Terpilah (lot 25 kg)')
                 ->assertDontSee('Sepeda Lipat Bekas')
                 ->click('@showcase-filter-all')

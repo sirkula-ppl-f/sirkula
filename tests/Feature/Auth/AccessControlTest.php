@@ -76,7 +76,7 @@ class AccessControlTest extends TestCase
             ->assertDontSee('dusk="admin-sidebar"', false)
             ->assertSee('dusk="switch-to-admin"', false)
             ->assertDontSee('href="'.route('cart.index').'"', false)
-            ->assertSee('href="'.route('profil.edit').'"', false)
+            ->assertSee('href="'.route('profil.index').'"', false)
             ->assertSee('href="'.route('reference-prices.index').'"', false);
     }
 
