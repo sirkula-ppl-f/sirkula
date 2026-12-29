@@ -4,7 +4,12 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\UserStatus;
 use App\Models\AuditLog;
+use App\Models\Listing;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Payment;
 use App\Models\User;
+use App\Support\RequestId;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -91,6 +96,7 @@ class UserManagementTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)
+            ->withHeader(RequestId::HEADER, 'req-suspend-0001')
             ->from(route('admin.users.index'))
             ->post(route('admin.users.suspend', $warga), [
                 'reason' => 'Terbukti melakukan spam listing berulang kali.',
@@ -108,13 +114,14 @@ class UserManagementTest extends TestCase
             'id' => 'sesi-warga-123',
         ]);
 
-        // Audit log harus tercatat
+        // Audit log harus tercatat lengkap beserta request_id (FR-021)
         $this->assertDatabaseHas('audit_logs', [
             'user_id' => $admin->id,
             'action' => 'USER_SUSPENDED',
             'entity_type' => User::class,
             'entity_id' => $warga->id,
-            'result' => 'SUCCESS',
+            'result' => AuditLog::RESULT_SUCCESS,
+            'request_id' => 'req-suspend-0001',
             'reason' => 'Terbukti melakukan spam listing berulang kali.',
         ]);
     }
@@ -152,6 +159,7 @@ class UserManagementTest extends TestCase
         User::factory()->admin()->create(); // admin aktif kedua
 
         $this->actingAs($admin1)
+            ->withHeader(RequestId::HEADER, 'req-self-suspend-01')
             ->from(route('admin.users.index'))
             ->post(route('admin.users.suspend', $admin1), [
                 'reason' => 'Mencoba menangguhkan diri sendiri.',
@@ -160,7 +168,15 @@ class UserManagementTest extends TestCase
             ->assertSessionHas('error', 'Anda tidak dapat menangguhkan akun Anda sendiri.');
 
         $this->assertSame(UserStatus::Active, $admin1->fresh()->status);
-        $this->assertSame(0, AuditLog::count());
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $admin1->id,
+            'action' => 'USER_SUSPENDED',
+            'entity_type' => User::class,
+            'entity_id' => $admin1->id,
+            'result' => AuditLog::RESULT_REJECTED,
+            'request_id' => 'req-self-suspend-01',
+            'reason' => 'Anda tidak dapat menangguhkan akun Anda sendiri.',
+        ]);
     }
 
     public function test_admin_aktif_terakhir_tidak_bisa_ditangguhkan_tetapi_bisa_bila_ada_admin_aktif_lain(): void
@@ -186,6 +202,7 @@ class UserManagementTest extends TestCase
 
         // Kini hanya ada 1 admin aktif di database (admin2), sementara admin1 di memori masih berstatus Active agar lolos middleware
         $this->actingAs($admin1)
+            ->withHeader(RequestId::HEADER, 'req-last-admin-01')
             ->from(route('admin.users.index'))
             ->post(route('admin.users.suspend', $admin2), [
                 'reason' => 'Mencoba menangguhkan admin aktif terakhir.',
@@ -194,6 +211,15 @@ class UserManagementTest extends TestCase
             ->assertSessionHas('error', 'Tidak dapat menangguhkan admin aktif terakhir di sistem.');
 
         $this->assertSame(UserStatus::Active, $admin2->fresh()->status);
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $admin1->id,
+            'action' => 'USER_SUSPENDED',
+            'entity_type' => User::class,
+            'entity_id' => $admin2->id,
+            'result' => AuditLog::RESULT_REJECTED,
+            'request_id' => 'req-last-admin-01',
+            'reason' => 'Tidak dapat menangguhkan admin aktif terakhir di sistem.',
+        ]);
     }
 
     public function test_admin_berhasil_mengaktifkan_kembali_akun_yang_ditangguhkan_dan_mencatat_audit_log(): void
@@ -202,6 +228,7 @@ class UserManagementTest extends TestCase
         $warga = User::factory()->suspended()->create(['name' => 'Budi Hartono']);
 
         $this->actingAs($admin)
+            ->withHeader(RequestId::HEADER, 'req-activate-0001')
             ->from(route('admin.users.index'))
             ->post(route('admin.users.activate', $warga), [
                 'reason' => 'Klarifikasi diterima dan pengguna berjanji mematuhi aturan.',
@@ -216,7 +243,8 @@ class UserManagementTest extends TestCase
             'action' => 'USER_ACTIVATED',
             'entity_type' => User::class,
             'entity_id' => $warga->id,
-            'result' => 'SUCCESS',
+            'result' => AuditLog::RESULT_SUCCESS,
+            'request_id' => 'req-activate-0001',
             'reason' => 'Klarifikasi diterima dan pengguna berjanji mematuhi aturan.',
         ]);
     }
@@ -228,6 +256,7 @@ class UserManagementTest extends TestCase
         $wargaSuspended = User::factory()->suspended()->create();
 
         $this->actingAs($admin)
+            ->withHeader(RequestId::HEADER, 'req-double-suspend-01')
             ->from(route('admin.users.index'))
             ->post(route('admin.users.suspend', $wargaSuspended), [
                 'reason' => 'Sudah ditangguhkan sebelumnya.',
@@ -236,6 +265,7 @@ class UserManagementTest extends TestCase
             ->assertSessionHas('error', 'Akun pengguna ini sudah dalam status ditangguhkan.');
 
         $this->actingAs($admin)
+            ->withHeader(RequestId::HEADER, 'req-double-activate-01')
             ->from(route('admin.users.index'))
             ->post(route('admin.users.activate', $wargaAktif), [
                 'reason' => 'Sudah aktif sebelumnya.',
@@ -243,7 +273,19 @@ class UserManagementTest extends TestCase
             ->assertRedirect(route('admin.users.index'))
             ->assertSessionHas('error', 'Akun pengguna ini sudah berstatus aktif.');
 
-        $this->assertSame(0, AuditLog::count());
+        $this->assertSame(2, AuditLog::count());
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'USER_SUSPENDED',
+            'entity_id' => $wargaSuspended->id,
+            'result' => AuditLog::RESULT_REJECTED,
+            'request_id' => 'req-double-suspend-01',
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'USER_ACTIVATED',
+            'entity_id' => $wargaAktif->id,
+            'result' => AuditLog::RESULT_REJECTED,
+            'request_id' => 'req-double-activate-01',
+        ]);
     }
 
     public function test_batas_panjang_alasan_4_5_500_dan_501_karakter(): void
@@ -309,5 +351,73 @@ class UserManagementTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.users.index', ['page' => 99]))
             ->assertRedirect(route('admin.users.index', ['page' => 1]));
+    }
+
+    public function test_akun_yang_ditangguhkan_ditolak_membuat_listing_dan_checkout_sementara_riwayat_pesanan_tetap_utuh(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $warga = User::factory()->create();
+        $penjual = User::factory()->create();
+        $listing = Listing::factory()->create(['user_id' => $penjual->id, 'price' => 50000, 'stock' => 3]);
+
+        $order = Order::factory()->paid()->create([
+            'buyer_id' => $warga->id,
+            'seller_id' => $penjual->id,
+            'total' => 50000,
+        ]);
+
+        $orderItem = OrderItem::factory()->create([
+            'order_id' => $order->id,
+            'listing_id' => $listing->id,
+            'title_snapshot' => $listing->title,
+            'unit_price' => 50000,
+            'quantity' => 1,
+            'subtotal' => 50000,
+        ]);
+
+        $payment = Payment::create([
+            'order_id' => $order->id,
+            'provider_ref' => $order->order_number,
+            'gross_amount' => 50000,
+            'status' => 'PAID',
+        ]);
+
+        // Admin menangguhkan akun warga
+        $this->actingAs($admin)
+            ->post(route('admin.users.suspend', $warga), [
+                'reason' => 'Pelanggaran aturan transaksi berulang.',
+            ])
+            ->assertSessionHas('success');
+
+        $warga->refresh();
+        $this->assertSame(UserStatus::Suspended, $warga->status);
+
+        // Akun ditangguhkan ditolak saat membuat listing baru dan checkout baru (FR-004)
+        $this->actingAs($warga)
+            ->post(route('listings.store'), ['judul' => 'Barang Uji'])
+            ->assertRedirect(route('login'));
+
+        $this->actingAs($warga)
+            ->post(route('checkout.store', $penjual->id), [
+                'checkout_key' => 'key-suspended-1',
+                'preview_hash' => 'hash-suspended-1',
+            ])
+            ->assertRedirect(route('login'));
+
+        // Riwayat pesanan dan pembayaran lama tetap utuh di database (FR-004)
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'buyer_id' => $warga->id,
+            'status' => Order::STATUS_PAID,
+        ]);
+        $this->assertDatabaseHas('order_items', [
+            'id' => $orderItem->id,
+            'order_id' => $order->id,
+        ]);
+        $this->assertDatabaseHas('payments', [
+            'id' => $payment->id,
+            'order_id' => $order->id,
+            'status' => 'PAID',
+        ]);
     }
 }

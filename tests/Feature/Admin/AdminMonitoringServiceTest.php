@@ -65,6 +65,68 @@ class AdminMonitoringServiceTest extends TestCase
         $this->assertSame(1, $data['by_type'][ListingType::Recyclable->value]['orders_count']);
     }
 
+    public function test_grafik_menghitung_pesanan_tanpa_item_hanya_saat_tanpa_filter_wilayah(): void
+    {
+        $region = Region::create(['name' => 'Jawa Barat', 'code' => '32']);
+        $paidAt = CarbonImmutable::now(AdminMonitoringService::TIMEZONE)->startOfMonth()->utc();
+        Order::factory()->paid($paidAt)->create(['total' => 25_000]);
+
+        $all = $this->service->monthlySeries($this->service->normalizeFilters(), 1);
+        $filtered = $this->service->monthlySeries($this->service->normalizeFilters(['region_id' => $region->id]), 1);
+
+        $this->assertSame(1, $all[0]['orders_count']);
+        $this->assertSame(25_000, $all[0]['total_amount']);
+        $this->assertNull($all[0]['known_weight_kg']);
+        $this->assertSame(0, $filtered[0]['orders_count']);
+        $this->assertSame(0, $filtered[0]['total_amount']);
+    }
+
+    public function test_satu_pesanan_di_dua_hub_dihitung_sekali_per_wilayah_dan_dipisah_per_hub(): void
+    {
+        $region = Region::create(['name' => 'Jawa Barat', 'code' => '32']);
+        $seller = User::factory()->create(['region_id' => $region->id]);
+        $order = Order::factory()->paid()->create(['seller_id' => $seller->id, 'total' => 90_000]);
+
+        foreach (['Dago' => 60_000, 'Cibiru' => 30_000] as $name => $subtotal) {
+            $hub = Hub::create([
+                'name' => $name,
+                'type' => 'BANK_SAMPAH',
+                'region_id' => $region->id,
+                'public_address' => 'Jl. '.$name,
+                'status' => 'ACTIVE',
+            ]);
+            $listing = Listing::factory()->create([
+                'user_id' => $seller->id,
+                'region_id' => $region->id,
+                'hub_id' => $hub->id,
+                'listing_type' => ListingType::Preloved->value,
+            ]);
+            $item = OrderItem::factory()->preloved(1.25);
+            if ($name === 'Cibiru') {
+                $item = $item->withoutWeight();
+            }
+            $item->create([
+                'order_id' => $order->id,
+                'listing_id' => $listing->id,
+                'quantity' => 1,
+                'unit_price' => $subtotal,
+                'subtotal' => $subtotal,
+            ]);
+        }
+
+        $data = $this->service->getDashboardData(['region_id' => $region->id]);
+        $this->assertCount(1, $data['by_region']);
+        $this->assertArrayNotHasKey('hub_id', $data['by_region'][0]);
+        $this->assertSame(1, $data['by_region'][0]['orders_count']);
+        $this->assertSame(90_000, $data['by_region'][0]['subtotal_amount']);
+        $this->assertSame(1.25, $data['by_region'][0]['known_weight_kg']);
+        $this->assertSame(['Dago', 'Cibiru'], array_column($data['by_hub'], 'hub_name'));
+        $this->assertSame([60_000, 30_000], array_column($data['by_hub'], 'subtotal_amount'));
+        $this->assertSame([1.25, null], array_column($data['by_hub'], 'known_weight_kg'));
+        $this->assertSame(1, $data['by_type'][ListingType::Preloved->value]['orders_count']);
+        $this->assertSame(0, $data['by_type'][ListingType::Upcycle->value]['orders_count']);
+    }
+
     public function test_satu_pesanan_dengan_banyak_item_tidak_dihitung_ganda(): void
     {
         $region = Region::create(['name' => 'Jawa Barat', 'code' => '32']);

@@ -199,6 +199,62 @@ class AdminMonitoringBrowserTest extends DuskTestCase
         });
     }
 
+    public function test_filter_hub_membatasi_subtotal_satu_pesanan_lintas_hub_dan_tautan_ekspor(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $region = Region::create(['name' => 'Jawa Barat', 'code' => '32']);
+        $seller = User::factory()->create(['region_id' => $region->id]);
+        $order = Order::factory()->paid()->create(['seller_id' => $seller->id, 'total' => 90_000]);
+
+        $hubs = [];
+        foreach (['Hub Dago' => 60_000, 'Hub Cibiru' => 30_000] as $name => $amount) {
+            $hub = Hub::create([
+                'name' => $name,
+                'type' => 'BANK_SAMPAH',
+                'region_id' => $region->id,
+                'public_address' => $name,
+                'status' => 'ACTIVE',
+            ]);
+            $hubs[$name] = $hub->id;
+            $listing = Listing::factory()->create([
+                'user_id' => $seller->id,
+                'region_id' => $region->id,
+                'hub_id' => $hub->id,
+                'listing_type' => ListingType::Preloved->value,
+            ]);
+            OrderItem::factory()->preloved(2.00)->create([
+                'order_id' => $order->id,
+                'listing_id' => $listing->id,
+                'quantity' => 1,
+                'unit_price' => $amount,
+                'subtotal' => $amount,
+            ]);
+        }
+
+        $this->browse(function (Browser $browser) use ($admin, $hubs) {
+            $browser->resize(1280, 900)
+                ->loginAs($admin)
+                ->visit('/admin')
+                ->waitFor('@monitoring-region-hub-table')
+                ->assertSeeIn('@monitoring-kpi-paid-orders', '1')
+                ->assertSeeIn('@monitoring-region-table', 'Rp 90.000')
+                ->assertSeeIn('@monitoring-region-hub-table', 'Hub Dago')
+                ->assertSeeIn('@monitoring-region-hub-table', 'Hub Cibiru')
+                ->assertSeeIn('@monitoring-kpi-known-weight', '4 kg')
+                ->select('@monitoring-filter-hub', (string) $hubs['Hub Cibiru'])
+                ->click('@monitoring-filter-apply')
+                ->waitFor('@monitoring-filter-reset')
+                ->assertSelected('@monitoring-filter-hub', (string) $hubs['Hub Cibiru'])
+                ->assertSeeIn('@monitoring-kpi-paid-orders', '1')
+                ->assertSeeIn('@monitoring-kpi-total-amount', 'Rp 30.000')
+                ->assertSeeIn('@monitoring-kpi-known-weight', '2 kg')
+                ->assertSeeIn('@monitoring-region-table', 'Rp 30.000')
+                ->assertSeeIn('@monitoring-region-hub-table', 'Hub Cibiru')
+                ->assertDontSeeIn('@monitoring-region-hub-table', 'Hub Dago')
+                ->assertAttributeContains('@monitoring-export-csv', 'href', 'hub_id='.$hubs['Hub Cibiru']);
+        });
+    }
+
     public function test_tampilan_dashboard_monitoring_responsif_360px_tanpa_horizontal_overflow(): void
     {
         $admin = User::factory()->admin()->create();

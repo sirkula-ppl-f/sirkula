@@ -4,7 +4,10 @@
             <h1 class="text-3xl font-bold">Listing Saya</h1>
             <p class="text-gray-600">Kelola draf, pengajuan ke hub, dan listing yang sudah tayang</p>
         </div>
-        <a href="{{ route('listings.create') }}" class="rounded-lg bg-brand-700 px-5 py-2.5 font-semibold text-white">+ Buat Listing</a>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('storefront.edit') }}" class="rounded-lg border border-gray-300 bg-white px-5 py-2.5 font-semibold text-gray-800 hover:bg-gray-50">Etalase Saya</a>
+            <a href="{{ route('listings.create') }}" class="rounded-lg bg-brand-700 px-5 py-2.5 font-semibold text-white">+ Buat Listing</a>
+        </div>
     </div>
 
     <div class="my-5 flex flex-wrap gap-2 text-sm font-semibold">

@@ -5,6 +5,7 @@
     $state = match (true) {
         $order->status === \App\Models\Order::STATUS_PAID => 'berhasil',
         $order->status === \App\Models\Order::STATUS_PAYMENT_REVIEW => 'diperiksa',
+        $order->status === \App\Models\Order::STATUS_EXPIRED => 'kedaluwarsa',
         (bool) $payment?->status?->isFailure() => 'gagal',
         default => 'menunggu',
     };
@@ -18,6 +19,7 @@
                     @case('berhasil') Pembayaran berhasil @break
                     @case('diperiksa') Pembayaran sedang diperiksa @break
                     @case('gagal') Pembayaran gagal @break
+                    @case('kedaluwarsa') Pesanan kedaluwarsa @break
                     @default Menunggu pembayaran
                 @endswitch
             </h2>
@@ -38,6 +40,9 @@
                     @break
                 @case('gagal')
                     Pembayaran tidak berhasil.
+                    @break
+                @case('kedaluwarsa')
+                    Pesanan ini sudah kedaluwarsa karena belum dibayar sampai batas waktu. Stok barang sudah dikembalikan.
                     @break
                 @default
                     Kami belum menerima konfirmasi pembayaran. Halaman ini diperbarui setelah notifikasi diterima.
