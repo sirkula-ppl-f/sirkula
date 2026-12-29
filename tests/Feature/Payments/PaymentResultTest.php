@@ -76,4 +76,22 @@ class PaymentResultTest extends TestCase
 
         $this->assertSame(Order::STATUS_PENDING_PAYMENT, $order->fresh()->status);
     }
+
+    public function test_halaman_hasil_pembayaran_punya_tautan_riwayat_pembelian_dan_status_kedaluwarsa_lewat_batas(): void
+    {
+        $expiredOrder = Order::factory()->create([
+            'buyer_id' => $this->pembeli->id,
+            'status' => Order::STATUS_PENDING_PAYMENT,
+            'expires_at' => now()->subMinute(),
+        ]);
+
+        $this->buka($expiredOrder)
+            ->assertOk()
+            ->assertSee('data-state="kedaluwarsa"', false)
+            ->assertSee('Pesanan kedaluwarsa')
+            ->assertSee('Batas waktu pembayaran pesanan ini telah berakhir')
+            ->assertSee(route('orders.show', $expiredOrder->id), false)
+            ->assertSee(route('orders.buyer.index'), false)
+            ->assertSee('Riwayat Pembelian');
+    }
 }

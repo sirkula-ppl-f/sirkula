@@ -517,4 +517,24 @@ class CreateListingTest extends TestCase
             ->assertSee('Buat etalase dulu')
             ->assertSee(route('storefront.edit'), false);
     }
+
+    public function test_form_buat_listing_menampilkan_informasi_keanggotaan_hub_menunggu_dan_tautan_hub(): void
+    {
+        $wargaBaru = User::factory()->create();
+
+        HubMembership::create([
+            'hub_id' => $this->hub->id,
+            'user_id' => $wargaBaru->id,
+            'status' => HubMembershipStatus::Pending,
+            'requested_at' => now(),
+        ]);
+
+        $this->actingAs($wargaBaru)
+            ->get(route('listings.create'))
+            ->assertOk()
+            ->assertViewHas('pendingHubRegionIds', [$this->region->id])
+            ->assertViewHas('activeHubRegionIds', [$this->region->id])
+            ->assertSee('Pengajuan keanggotaan Hub Anda masih menunggu persetujuan pengelola Hub.')
+            ->assertSee(route('hub-memberships.index'), false);
+    }
 }

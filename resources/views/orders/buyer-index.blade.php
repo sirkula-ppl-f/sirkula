@@ -91,10 +91,20 @@
                     </p>
                 </div>
 
-                <a href="{{ route('orders.show', $order->id) }}"
-                    class="rounded-lg border border-brand-700 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50">
-                    Detail pesanan
-                </a>
+                <div class="flex flex-wrap gap-2">
+                    @if ($order->isPayable())
+                        <a href="{{ route('payments.show', $order->id) }}"
+                            class="rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800"
+                            dusk="continue-payment-{{ $order->id }}">
+                            Lanjutkan Pembayaran
+                        </a>
+                    @endif
+
+                    <a href="{{ route('orders.show', $order->id) }}"
+                        class="rounded-lg border border-brand-700 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50">
+                        Detail pesanan
+                    </a>
+                </div>
             </div>
         </article>
     @empty

@@ -207,6 +207,28 @@
                         <select name="hub_id" id="hub_id" class="{{ $kelas('hub_id') }}">
                             <option value="">Pilih Hub dengan keanggotaan aktif</option>
                         </select>
+                        <div
+                            id="hub-membership-notice"
+                            dusk="hub-membership-notice"
+                            @if ($hubs->isNotEmpty()) hidden @endif
+                            class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800"
+                            aria-live="polite"
+                        >
+                            <span id="hub-membership-notice-text">
+                                @if ($hubs->isEmpty() && ! empty($pendingHubRegionIds))
+                                    Pengajuan keanggotaan Hub Anda masih menunggu persetujuan pengelola Hub.
+                                @elseif ($hubs->isEmpty())
+                                    Anda belum memiliki keanggotaan Hub yang disetujui untuk membuat listing.
+                                @endif
+                            </span>
+                            <a
+                                id="hub-membership-notice-link"
+                                href="{{ route('hub-memberships.index') }}"
+                                class="ms-1 font-bold text-brand-700 underline"
+                            >
+                                {{ ! empty($pendingHubRegionIds) ? 'Cek status Keanggotaan Hub' : 'Ajukan Keanggotaan Hub' }}
+                            </a>.
+                        </div>
                         @error('hub_id') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
                     </div>
 
@@ -361,11 +383,25 @@
 
             // 2. FILTER HUB BERDASARKAN WILAYAH
             const allHubs = @json($hubs);
+            const pendingHubRegionIds = @json($pendingHubRegionIds ?? []).map(String);
+            const activeHubRegionIds = @json($activeHubRegionIds ?? []).map(String);
             const oldHubId = @json((string) old('hub_id', $listing?->hub_id ?? ''));
 
             const wilayahSelect = document.getElementById('wilayah_id');
             const hubSelect = document.getElementById('hub_id');
+            const hubNotice = document.getElementById('hub-membership-notice');
+            const hubNoticeText = document.getElementById('hub-membership-notice-text');
+            const hubNoticeLink = document.getElementById('hub-membership-notice-link');
             const PLACEHOLDER_HUB = 'Pilih Hub dengan keanggotaan aktif';
+
+            function updateHubNotice(visible, message = '', linkLabel = 'Kelola Keanggotaan Hub') {
+                if (!hubNotice || !hubNoticeText || !hubNoticeLink) return;
+                hubNotice.hidden = !visible;
+                if (visible) {
+                    hubNoticeText.textContent = message;
+                    hubNoticeLink.textContent = linkLabel;
+                }
+            }
 
             function renderHubs() {
                 const regionId = wilayahSelect.value;
@@ -373,19 +409,54 @@
                 hubSelect.innerHTML = '';
 
                 if (!regionId) {
-                    hubSelect.add(new Option(PLACEHOLDER_HUB, ''));
+                    hubSelect.add(new Option(allHubs.length > 0 ? 'Pilih wilayah terlebih dahulu' : PLACEHOLDER_HUB, ''));
                     hubSelect.disabled = true;
+
+                    if (allHubs.length === 0) {
+                        const hasPending = pendingHubRegionIds.length > 0;
+                        updateHubNotice(
+                            true,
+                            hasPending
+                                ? 'Pengajuan keanggotaan Hub Anda masih menunggu persetujuan pengelola Hub.'
+                                : 'Anda belum memiliki keanggotaan Hub yang disetujui untuk membuat listing.',
+                            hasPending ? 'Cek status Keanggotaan Hub' : 'Ajukan Keanggotaan Hub'
+                        );
+                    } else {
+                        updateHubNotice(false);
+                    }
                     return;
                 }
 
                 const filtered = allHubs.filter(h => String(h.region_id) === regionId);
 
                 if (filtered.length === 0) {
-                    hubSelect.add(new Option('Belum ada hub di wilayah ini', ''));
+                    if (pendingHubRegionIds.includes(regionId)) {
+                        hubSelect.add(new Option('Keanggotaan Hub di wilayah ini masih menunggu persetujuan', ''));
+                        updateHubNotice(
+                            true,
+                            'Pengajuan keanggotaan Hub Anda di wilayah ini masih menunggu persetujuan pengelola Hub.',
+                            'Cek status Keanggotaan Hub'
+                        );
+                    } else if (activeHubRegionIds.includes(regionId)) {
+                        hubSelect.add(new Option('Belum bergabung dengan Hub di wilayah ini', ''));
+                        updateHubNotice(
+                            true,
+                            'Ada Hub aktif di wilayah ini, tetapi Anda belum memiliki keanggotaan yang disetujui.',
+                            'Ajukan Keanggotaan Hub'
+                        );
+                    } else {
+                        hubSelect.add(new Option('Belum ada Hub aktif di wilayah ini', ''));
+                        updateHubNotice(
+                            true,
+                            'Belum ada Hub aktif di wilayah ini. Anda dapat memilih wilayah lain atau melihat Hub yang tersedia.',
+                            'Lihat Keanggotaan Hub'
+                        );
+                    }
                     hubSelect.disabled = true;
                     return;
                 }
 
+                updateHubNotice(false);
                 hubSelect.disabled = false;
                 hubSelect.add(new Option(PLACEHOLDER_HUB, ''));
                 filtered.forEach(h => {
