@@ -5,31 +5,22 @@
         [
             'type' => ListingType::Preloved,
             'badge_bg' => 'bg-[#e3f0ff] text-[#1f52c7]',
-            'photo_bg' => 'bg-[#edf2fc]',
+            'image' => 'images/landing/barang-bekas.webp',
             'description' => 'Perpanjang usia pakai perabot, buku, elektronik, dan perlengkapan harian layak pakai dari warga sekitar.',
-            'example_title' => 'Sepeda Lipat Bekas',
-            'example_price' => 'Rp850.000',
-            'example_meta' => 'Kondisi baik · Hub Bank Sampah Melati',
             'dusk' => 'pillar-preloved',
         ],
         [
             'type' => ListingType::Recyclable,
             'badge_bg' => 'bg-[#e0f5e8] text-[#127345]',
-            'photo_bg' => 'bg-[#ebf7f0]',
+            'image' => 'images/landing/material-daur-ulang.webp',
             'description' => 'Salurkan plastik PET, kardus, kaca, dan kaleng aluminium terpilah siap olah dalam satuan lot maupun kilogram.',
-            'example_title' => 'Botol PET Terpilah (lot 25 kg)',
-            'example_price' => 'Rp112.500 / lot',
-            'example_meta' => 'Acuan Rp4.500/kg · Hub Komunitas RW 05',
             'dusk' => 'pillar-recyclable',
         ],
         [
             'type' => ListingType::Upcycle,
             'badge_bg' => 'bg-[#ffedd6] text-[#bf610a]',
-            'photo_bg' => 'bg-[#fcf2e6]',
+            'image' => 'images/landing/produk-upcycle.webp',
             'description' => 'Temukan produk kreatif bernilai tambah hasil daur ulang komunitas dan etalase UMKM pengrajin lokal.',
-            'example_title' => 'Tas dari Banner Bekas',
-            'example_price' => 'Rp135.000',
-            'example_meta' => 'Etalase Kriya Nusantara',
             'dusk' => 'pillar-upcycle',
         ],
     ];
@@ -39,7 +30,7 @@
             'type' => ListingType::Preloved,
             'badge' => ListingType::Preloved->label(),
             'badge_bg' => 'bg-[#e3f0ff] text-[#1f52c7]',
-            'photo_bg' => 'bg-[#edf2fc]',
+            'image' => 'images/landing/sepeda-lipat.webp',
             'title' => 'Sepeda Lipat Bekas',
             'price' => 'Rp850.000',
             'meta' => 'Kondisi baik · Hub Bank Sampah Melati',
@@ -48,7 +39,7 @@
             'type' => ListingType::Recyclable,
             'badge' => ListingType::Recyclable->label(),
             'badge_bg' => 'bg-[#e0f5e8] text-[#127345]',
-            'photo_bg' => 'bg-[#ebf7f0]',
+            'image' => 'images/landing/botol-pet.webp',
             'title' => 'Botol PET Terpilah (lot 25 kg)',
             'price' => 'Rp112.500 / lot',
             'meta' => 'Acuan Rp4.500/kg · Hub Komunitas RW 05',
@@ -57,7 +48,7 @@
             'type' => ListingType::Upcycle,
             'badge' => ListingType::Upcycle->label(),
             'badge_bg' => 'bg-[#ffedd6] text-[#bf610a]',
-            'photo_bg' => 'bg-[#fcf2e6]',
+            'image' => 'images/landing/tas-banner.webp',
             'title' => 'Tas dari Banner Bekas',
             'price' => 'Rp135.000',
             'meta' => 'Etalase Kriya Nusantara',
@@ -66,7 +57,7 @@
             'type' => ListingType::Preloved,
             'badge' => ListingType::Preloved->label(),
             'badge_bg' => 'bg-[#e3f0ff] text-[#1f52c7]',
-            'photo_bg' => 'bg-[#edf2fc]',
+            'image' => 'images/landing/rak-buku.webp',
             'title' => 'Rak Buku Kayu 4 Susun',
             'price' => 'Rp275.000',
             'meta' => 'Kondisi baik · Hub Komunitas Lestari',
@@ -97,59 +88,161 @@
         {{-- Bagian 1: Hero Section --}}
         <section
             aria-labelledby="hero-heading"
-            class="rounded-2xl border border-[#e3e8e5] bg-white p-6 shadow-xs sm:p-10 lg:p-12"
+            class="relative isolate overflow-hidden rounded-2xl border border-[#cde7d8] bg-linear-to-br from-[#f6fbef] via-[#eef9f2] to-[#dcf3e7] shadow-xs"
             dusk="landing-hero"
         >
-            <div class="max-w-3xl">
-                <span class="inline-flex items-center rounded-full bg-[#e0f5e8] px-3.5 py-1 text-xs font-semibold text-[#127345]">
-                    Pasar Sirkular Berbasis Komunitas Kota &amp; Desa
-                </span>
+            {{-- Latar pattern dot-grid & lengkung geometris sirkular --}}
+            <svg
+                aria-hidden="true"
+                class="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none"
+                xmlns="http://www.w3.org/2000/svg"
+            >
+                <defs>
+                    <pattern id="sirkula-hero-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+                        <circle cx="2" cy="2" r="1.2" fill="#178c5c" fill-opacity="0.16" />
+                    </pattern>
+                    <linearGradient id="sirkula-hero-fade" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="white" stop-opacity="0.35" />
+                        <stop offset="55%" stop-color="white" stop-opacity="0.85" />
+                        <stop offset="100%" stop-color="white" stop-opacity="1" />
+                    </linearGradient>
+                    <mask id="sirkula-hero-mask">
+                        <rect width="100%" height="100%" fill="url(#sirkula-hero-fade)" />
+                    </mask>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#sirkula-hero-dots)" mask="url(#sirkula-hero-mask)" />
+                <circle cx="94%" cy="14%" r="170" fill="none" stroke="#178c5c" stroke-opacity="0.11" stroke-width="1.5" stroke-dasharray="6 8" />
+                <circle cx="94%" cy="14%" r="115" fill="none" stroke="#178c5c" stroke-opacity="0.14" stroke-width="1.25" />
+                <circle cx="6%" cy="98%" r="120" fill="none" stroke="#178c5c" stroke-opacity="0.09" stroke-width="1.25" />
+            </svg>
 
-                <h1
-                    id="hero-heading"
-                    class="mt-4 text-2xl font-bold tracking-tight text-[#171c1a] sm:text-4xl"
-                >
-                    Ubah Barang Bekas &amp; Material Daur Ulang Menjadi Nilai Baru
-                </h1>
+            <div class="relative z-10 grid items-center gap-8 p-6 sm:p-10 lg:grid-cols-12 lg:p-12">
+                <div class="lg:col-span-7">
+                    <span class="inline-flex items-center rounded-full border border-[#cde7d8] bg-white/85 px-3.5 py-1 text-xs font-semibold text-[#127345]">
+                        Pasar Sirkular Berbasis Komunitas Kota &amp; Desa
+                    </span>
 
-                <p class="mt-4 text-sm leading-relaxed text-[#6b7570] sm:text-base">
-                    Barang bekas layak pakai, material daur ulang terpilah, dan produk upcycle dari jejaring warga serta Hub Komunitas di berbagai wilayah Indonesia.
-                </p>
-
-                <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-                    <a
-                        href="{{ route('catalog.index') }}"
-                        dusk="hero-catalog-cta"
-                        class="inline-flex items-center justify-center rounded-lg bg-[#178c5c] px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-800"
+                    <h1
+                        id="hero-heading"
+                        class="mt-4 text-2xl font-bold tracking-tight text-[#171c1a] sm:text-4xl"
                     >
-                        Jelajahi Katalog
-                    </a>
+                        Ubah Barang Bekas &amp; Material Daur Ulang Menjadi Nilai Baru
+                    </h1>
 
-                    @auth
+                    <p class="mt-4 text-sm leading-relaxed text-[#445d51] sm:text-base">
+                        Barang bekas layak pakai, material daur ulang terpilah, dan produk upcycle dari jejaring warga serta Hub Komunitas di berbagai wilayah Indonesia.
+                    </p>
+
+                    <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                         <a
-                            href="{{ route('dashboard') }}"
-                            dusk="hero-dashboard-cta"
-                            class="inline-flex items-center justify-center rounded-lg border border-[#e3e8e5] bg-white px-5 py-3 text-sm font-semibold text-[#171c1a] transition hover:bg-gray-50"
+                            href="{{ route('catalog.index') }}"
+                            dusk="hero-catalog-cta"
+                            class="inline-flex items-center justify-center rounded-lg bg-[#178c5c] px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-800"
                         >
-                            Buka Beranda
-                        </a>
-                    @else
-                        <a
-                            href="{{ route('register') }}"
-                            dusk="hero-register-cta"
-                            class="inline-flex items-center justify-center rounded-lg border border-[#178c5c] bg-white px-5 py-3 text-sm font-semibold text-[#178c5c] transition hover:bg-brand-50"
-                        >
-                            Daftar Sebagai Warga
+                            Jelajahi Katalog
                         </a>
 
-                        <a
-                            href="{{ route('login') }}"
-                            dusk="hero-login-cta"
-                            class="inline-flex items-center justify-center rounded-lg border border-[#e3e8e5] bg-white px-5 py-3 text-sm font-semibold text-[#171c1a] transition hover:bg-gray-50"
-                        >
-                            Masuk
-                        </a>
-                    @endauth
+                        @auth
+                            <a
+                                href="{{ route('dashboard') }}"
+                                dusk="hero-dashboard-cta"
+                                class="inline-flex items-center justify-center rounded-lg border border-[#e3e8e5] bg-white px-5 py-3 text-sm font-semibold text-[#171c1a] transition hover:bg-gray-50"
+                            >
+                                Buka Beranda
+                            </a>
+                        @else
+                            <a
+                                href="{{ route('register') }}"
+                                dusk="hero-register-cta"
+                                class="inline-flex items-center justify-center rounded-lg border border-[#178c5c] bg-white px-5 py-3 text-sm font-semibold text-[#178c5c] transition hover:bg-brand-50"
+                            >
+                                Daftar Sebagai Warga
+                            </a>
+
+                            <a
+                                href="{{ route('login') }}"
+                                dusk="hero-login-cta"
+                                class="inline-flex items-center justify-center rounded-lg border border-[#e3e8e5] bg-white px-5 py-3 text-sm font-semibold text-[#171c1a] transition hover:bg-gray-50"
+                            >
+                                Masuk
+                            </a>
+                        @endauth
+                    </div>
+                </div>
+
+                {{-- Elemen vektor sirkular 3 pilar Sirkula --}}
+                <div class="hidden lg:col-span-5 lg:flex lg:justify-end" aria-hidden="true">
+                    <svg
+                        viewBox="0 0 380 340"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                        class="h-auto w-full max-w-[350px] select-none"
+                    >
+                        <defs>
+                            <radialGradient id="sirkula-orb-glow" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stop-color="#178c5c" stop-opacity="0.16" />
+                                <stop offset="70%" stop-color="#178c5c" stop-opacity="0.05" />
+                                <stop offset="100%" stop-color="#178c5c" stop-opacity="0" />
+                            </radialGradient>
+                            <filter id="sirkula-node-shadow" x="-20%" y="-20%" width="140%" height="140%">
+                                <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#127345" flood-opacity="0.10" />
+                            </filter>
+                        </defs>
+
+                        {{-- Soft ambient glow & orbit rings --}}
+                        <circle cx="195" cy="170" r="142" fill="url(#sirkula-orb-glow)" />
+                        <circle cx="195" cy="170" r="134" stroke="#178c5c" stroke-opacity="0.18" stroke-width="1.25" stroke-dasharray="5 8" />
+                        <circle cx="195" cy="170" r="74" stroke="#178c5c" stroke-opacity="0.14" stroke-width="1.25" />
+
+                        {{-- 3 lengkung aliran sirkular searah jarum jam --}}
+                        <path d="M 240.6 72.1 A 108 108 0 0 1 302.6 179.4" stroke="#178c5c" stroke-opacity="0.65" stroke-width="2.5" stroke-linecap="round" />
+                        <path d="M 297.2 172.8 L 302.6 179.4 L 307.6 172.1" stroke="#178c5c" stroke-opacity="0.65" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" />
+
+                        <path d="M 256.9 258.5 A 108 108 0 0 1 133.1 258.5" stroke="#bf610a" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round" />
+                        <path d="M 140.4 254.2 L 133.1 258.5 L 139.2 264.5" stroke="#bf610a" stroke-opacity="0.55" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" />
+
+                        <path d="M 87.4 179.4 A 108 108 0 0 1 149.4 72.1" stroke="#1f52c7" stroke-opacity="0.55" stroke-width="2.5" stroke-linecap="round" />
+                        <path d="M 141.4 72.9 L 149.4 72.1 L 147.2 80.0" stroke="#1f52c7" stroke-opacity="0.55" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" />
+
+                        {{-- Aksen geometris kecil --}}
+                        <circle cx="54" cy="112" r="5" fill="#178c5c" fill-opacity="0.22" />
+                        <circle cx="332" cy="118" r="4" fill="#1f52c7" fill-opacity="0.25" />
+                        <circle cx="326" cy="276" r="6" fill="#bf610a" fill-opacity="0.22" />
+                        <circle cx="72" cy="278" r="4.5" stroke="#178c5c" stroke-opacity="0.35" stroke-width="1.5" />
+                        <path d="M 314 58 L 316.5 63.5 L 322 66 L 316.5 68.5 L 314 74 L 311.5 68.5 L 306 66 L 311.5 63.5 Z" fill="#178c5c" fill-opacity="0.32" />
+                        <path d="M 62 204 L 63.8 208.2 L 68 210 L 63.8 211.8 L 62 216 L 60.2 211.8 L 56 210 L 60.2 208.2 Z" fill="#127345" fill-opacity="0.25" />
+
+                        {{-- Node Pusat: Emblem Sirkular + Daun --}}
+                        <g filter="url(#sirkula-node-shadow)">
+                            <circle cx="195" cy="170" r="42" fill="#ffffff" stroke="#cde7d8" stroke-width="1.5" />
+                            <circle cx="195" cy="170" r="32" fill="#eef9f2" />
+                            {{-- Ikon daun sirkular --}}
+                            <path d="M 183 179 C 183 164 195 154 209 155 C 209 169 200 181 183 179 Z" fill="#178c5c" fill-opacity="0.18" stroke="#178c5c" stroke-width="2.2" stroke-linejoin="round" />
+                            <path d="M 181 183 C 187 175 194 169 203 163" stroke="#178c5c" stroke-width="2.2" stroke-linecap="round" />
+                        </g>
+
+                        {{-- Node 1 (Atas): Material Daur Ulang --}}
+                        <g filter="url(#sirkula-node-shadow)">
+                            <circle cx="195" cy="62" r="27" fill="#ffffff" stroke="#bde8cf" stroke-width="1.5" />
+                            <circle cx="195" cy="62" r="20" fill="#e0f5e8" />
+                            <path d="M 195 52 L 201 61 H 197.5 M 203 66 L 198 71 H 191 M 187 66 L 190 58 L 192.5 60" stroke="#127345" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </g>
+
+                        {{-- Node 2 (Kanan Bawah): Produk Upcycle --}}
+                        <g filter="url(#sirkula-node-shadow)">
+                            <circle cx="288.5" cy="224" r="27" fill="#ffffff" stroke="#fad9b4" stroke-width="1.5" />
+                            <circle cx="288.5" cy="224" r="20" fill="#ffedd6" />
+                            <path d="M 288.5 213 L 291.2 221.3 L 299.5 224 L 291.2 226.7 L 288.5 235 L 285.8 226.7 L 277.5 224 L 285.8 221.3 Z" stroke="#bf610a" stroke-width="2" stroke-linejoin="round" />
+                        </g>
+
+                        {{-- Node 3 (Kiri Bawah): Barang Bekas --}}
+                        <g filter="url(#sirkula-node-shadow)">
+                            <circle cx="101.5" cy="224" r="27" fill="#ffffff" stroke="#c3dcff" stroke-width="1.5" />
+                            <circle cx="101.5" cy="224" r="20" fill="#e3f0ff" />
+                            <path d="M 93 220 L 101.5 215.5 L 110 220 V 229.5 L 101.5 234 L 93 229.5 Z" stroke="#1f52c7" stroke-width="2" stroke-linejoin="round" />
+                            <path d="M 93 220 L 101.5 224.5 L 110 220 M 101.5 224.5 V 234" stroke="#1f52c7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                        </g>
+                    </svg>
                 </div>
             </div>
         </section>
@@ -167,13 +260,15 @@
 
             <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
                 @foreach ($pillars as $pillar)
-                    <article class="flex flex-col justify-between rounded-xl border border-[#e3e8e5] bg-white p-5 shadow-2xs">
-                        <div>
-                            <span class="inline-block rounded-md px-2.5 py-1 text-xs font-semibold {{ $pillar['badge_bg'] }}">
-                                {{ $pillar['type']->label() }}
-                            </span>
-
-                            <h3 class="mt-4 text-base font-bold text-[#171c1a]">
+                    <article class="flex flex-col overflow-hidden rounded-xl border border-[#e3e8e5] bg-white shadow-2xs">
+                        <img
+                            src="{{ asset($pillar['image']) }}"
+                            alt=""
+                            loading="lazy"
+                            class="aspect-16/10 w-full object-cover"
+                        >
+                        <div class="flex-1 p-5">
+                            <h3 class="inline-block rounded-md px-2.5 py-1 text-sm font-bold {{ $pillar['badge_bg'] }}">
                                 {{ $pillar['type']->label() }}
                             </h3>
 
@@ -182,7 +277,7 @@
                             </p>
                         </div>
 
-                        <div class="mt-5 border-t border-[#e3e8e5] pt-4">
+                        <div class="mx-5 border-t border-[#e3e8e5] py-4">
                             <a
                                 href="#pratinjau-katalog"
                                 dusk="{{ $pillar['dusk'] }}"
@@ -260,9 +355,12 @@
                         data-showcase-card="{{ $item['type']->value }}"
                         class="flex flex-col overflow-hidden rounded-xl border border-[#e3e8e5] bg-white"
                     >
-                        <div class="flex h-[150px] w-full items-center justify-center {{ $item['photo_bg'] }} text-xs text-[#6b7570]">
-                            Foto produk
-                        </div>
+                        <img
+                            src="{{ asset($item['image']) }}"
+                            alt="{{ $item['title'] }}"
+                            loading="lazy"
+                            class="aspect-4/3 w-full object-cover"
+                        >
 
                         <div class="flex flex-1 flex-col gap-2 p-3.5">
                             <div class="flex flex-wrap items-center justify-between gap-1.5">

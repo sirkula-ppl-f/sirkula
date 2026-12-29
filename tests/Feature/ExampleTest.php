@@ -34,6 +34,22 @@ class ExampleTest extends TestCase
             ->assertSee('href="'.url('/').'"', false);
     }
 
+    public function test_gambar_kategori_produk_dan_vektor_hero_tersedia_di_landing_page(): void
+    {
+        $response = $this->get('/')
+            ->assertOk()
+            ->assertDontSee('Foto produk')
+            ->assertDontSee('images/landing/komunitas.webp')
+            ->assertSee('id="sirkula-hero-dots"', false);
+
+        foreach (['barang-bekas', 'material-daur-ulang', 'produk-upcycle',
+            'sepeda-lipat', 'botol-pet', 'tas-banner', 'rak-buku'] as $name) {
+            $path = "images/landing/{$name}.webp";
+            $response->assertSee('src="'.asset($path).'"', false);
+            $this->assertFileExists(public_path($path));
+        }
+    }
+
     public function test_pengguna_yang_login_melihat_tombol_buka_beranda_di_landing_page(): void
     {
         $user = User::factory()->create(['name' => 'Rina Warga']);
