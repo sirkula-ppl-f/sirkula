@@ -241,4 +241,16 @@ class PaymentReconciliationTest extends TestCase
 
         $this->assertSame(Order::STATUS_PAID, $order->fresh()->status);
     }
+
+    public function test_halaman_hasil_menampilkan_pesanan_kedaluwarsa(): void
+    {
+        $this->setUpMidtrans();
+        $order = $this->orderDenganPayment(['total' => 112500, 'status' => Order::STATUS_EXPIRED]);
+        $pembeli = User::query()->findOrFail($order->buyer_id);
+
+        $this->actingAs($pembeli)->get(route('payments.result', $order->id))
+            ->assertOk()
+            ->assertSee('Pesanan kedaluwarsa')
+            ->assertSee('data-state="kedaluwarsa"', false);
+    }
 }
