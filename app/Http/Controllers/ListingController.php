@@ -13,19 +13,14 @@ use App\Models\HubMembership;
 use App\Models\Listing;
 use App\Models\Material;
 use App\Models\Region;
+use App\Services\ListingPhotoService;
 use App\Services\ReferencePriceService;
 use App\Support\IndonesianFormat;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
-use Intervention\Image\Drivers\Gd\Driver;
-use Intervention\Image\Format;
-use Intervention\Image\ImageManager;
 use Throwable;
 
 class ListingController extends Controller
@@ -68,66 +63,47 @@ class ListingController extends Controller
         ));
     }
 
-    public function update(UpdateListingRequest $request, Listing $listing)
-    {
+    public function update(
+        UpdateListingRequest $request,
+        Listing $listing,
+        ListingPhotoService $photoService
+    ) {
         $this->pastikanBisaDiubah($listing);
 
-        // Foto diolah (decode + re-encode) lebih dulu, sebelum data atau foto lama disentuh.
-        // Kalau ada berkas yang gagal diolah, update dibatalkan tanpa mengubah apa pun.
-        $fotoBaru = $request->hasFile('fotos') ? $this->olahFoto($request->file('fotos')) : null;
+        $fotoBaru = $request->hasFile('fotos')
+            ? $photoService->olahFoto($request->file('fotos'))
+            : null;
 
         $fotoLama = [];
         $fotoDitulis = [];
 
         try {
-            DB::transaction(function () use ($request, $listing, $fotoBaru, &$fotoLama, &$fotoDitulis) {
-                $daurUlang = $listing->listing_type === 'RECYCLABLE';
-                $upcycle = $listing->listing_type === ListingType::Upcycle->value;
+            DB::transaction(function () use (
+                $request,
+                $listing,
+                $fotoBaru,
+                &$fotoLama,
+                &$fotoDitulis,
+                $photoService
+            ) {
+                $listing->update($this->dataListing($request, $listing));
 
-                $listing->update([
-                    'title' => $request->judul,
-                    'category_id' => $request->kategori_id,
-                    'item_condition' => $request->kondisi,
-                    'price' => $request->harga,
-                    'stock' => $request->stok,
-                    'material_id' => $daurUlang ? $request->material_id : null,
-                    'weight_per_lot_kg' => $daurUlang ? $request->berat_per_lot : null,
-                    'storefront_id' => $upcycle ? $request->storefront_id : null,
-                    'hub_id' => $request->hub_id,
-                    'region_id' => $request->wilayah_id,
-                    'description' => $request->deskripsi,
-                    'review_status' => $request->action === 'draft' ? 'DRAFT' : 'PENDING_REVIEW',
-                ]);
-
-                // Kalau ada foto baru, semua foto lama diganti
                 if ($fotoBaru !== null) {
                     $fotoLama = $listing->images()->pluck('path_foto')->all();
                     $listing->images()->delete();
-                    $fotoDitulis = $this->simpanFoto($listing, $fotoBaru);
+
+                    $fotoDitulis = $photoService->simpanFoto($listing, $fotoBaru);
                 }
             });
         } catch (Throwable $e) {
-            // Transaksi dibatalkan: foto lama utuh, berkas baru yang sempat tertulis dibuang.
             Storage::disk('public')->delete($fotoDitulis);
 
             throw $e;
         }
 
-        // Berkas lama baru dihapus setelah data baru pasti tersimpan.
         Storage::disk('public')->delete($fotoLama);
 
         return redirect()->route('listings.index')->with('status', 'Listing diperbarui.');
-    }
-
-    private function gantiFoto(Listing $listing, array $files): void
-    {
-        $lama = $listing->images()->pluck('path_foto')->all();
-
-        $listing->images()->delete();
-
-        $this->simpanFoto($listing, $files);
-
-        Storage::disk('public')->delete($lama);
     }
 
     public function ajukan(Listing $listing)
@@ -226,7 +202,7 @@ class ListingController extends Controller
     ): array {
         $tipeListing = $listing?->listing_type ?? $request->tipe;
         $daurUlang = $tipeListing === 'RECYCLABLE';
-        $upcycle = $request->tipe === ListingType::Upcycle->value;
+        $upcycle = $tipeListing === ListingType::Upcycle->value;
 
         $data = [
             'title' => $request->judul,
@@ -254,38 +230,25 @@ class ListingController extends Controller
         return $data;
     }
 
-    public function store(StoreListingRequest $request)
-    {
+    public function store(
+        StoreListingRequest $request,
+        ListingPhotoService $photoService
+    ) {
         $statusListing = $request->action === 'draft' ? 'DRAFT' : 'PENDING_REVIEW';
 
-        // Foto diolah lebih dulu: berkas yang gagal diolah menghentikan proses sebelum ada data tersimpan.
-        $fotoBaru = $this->olahFoto($request->file('fotos', []));
+        $fotoBaru = $photoService->olahFoto($request->file('fotos', []));
         $fotoDitulis = [];
 
         try {
-            DB::transaction(function () use ($request, $statusListing, $fotoBaru, &$fotoDitulis) {
-                $daurUlang = $request->tipe === 'RECYCLABLE';
-                $upcycle = $request->tipe === ListingType::Upcycle->value;
+            DB::transaction(function () use (
+                $request,
+                $fotoBaru,
+                &$fotoDitulis,
+                $photoService
+            ) {
+                $listing = Listing::create($this->dataListing($request));
 
-                $listing = Listing::create([
-                    'user_id' => Auth::id(),
-                    'listing_type' => $request->tipe,
-                    'title' => $request->judul,
-                    'category_id' => $request->kategori_id,
-                    'item_condition' => $request->kondisi,
-                    'price' => $request->harga,
-                    'stock' => $request->stok,
-                    'sale_unit' => $daurUlang ? 'LOT' : 'ITEM',
-                    'material_id' => $daurUlang ? $request->material_id : null,
-                    'weight_per_lot_kg' => $daurUlang ? $request->berat_per_lot : null,
-                    'storefront_id' => $upcycle ? $request->storefront_id : null,
-                    'hub_id' => $request->hub_id,
-                    'region_id' => $request->wilayah_id,
-                    'description' => $request->deskripsi,
-                    'review_status' => $statusListing,
-                ]);
-
-                $fotoDitulis = $this->simpanFoto($listing, $fotoBaru);
+                $fotoDitulis = $photoService->simpanFoto($listing, $fotoBaru);
             });
         } catch (Throwable $e) {
             Storage::disk('public')->delete($fotoDitulis);
@@ -327,64 +290,5 @@ class ListingController extends Controller
             'effective_date' => IndonesianFormat::date($harga->effective_date),
             'source' => $harga->source,
         ]);
-    }
-
-    /**
-     * Decode dan re-encode setiap berkas (metadata lokasi/EXIF ikut terhapus) tanpa menulis apa pun.
-     * Berkas yang lolos validasi tetapi tidak bisa didecode menjadi error validasi pada fotos.{n}.
-     *
-     * @param  array<int, UploadedFile>  $files
-     * @return list<string> isi JPEG hasil olah
-     *
-     * @throws ValidationException
-     */
-    private function olahFoto(array $files): array
-    {
-        $manager = ImageManager::usingDriver(Driver::class);
-        $hasil = [];
-
-        foreach (array_values($files) as $index => $file) {
-            try {
-                $hasil[] = (string) $manager->decode($file)->encodeUsingFormat(Format::JPEG, quality: 90);
-            } catch (Throwable) {
-                throw ValidationException::withMessages([
-                    "fotos.$index" => 'Foto ke-'.($index + 1).' tidak dapat diproses. Pastikan berkas adalah gambar JPEG/PNG yang valid.',
-                ]);
-            }
-        }
-
-        return $hasil;
-    }
-
-    /**
-     * Tulis hasil olah ke disk dan catat di tabel foto.
-     * Bila gagal di tengah jalan, berkas yang sudah tertulis dihapus sebelum error dilempar lagi.
-     *
-     * @param  list<string>  $hasilOlah
-     * @return list<string> path yang ditulis (dipakai untuk membersihkan bila langkah setelahnya gagal)
-     */
-    private function simpanFoto(Listing $listing, array $hasilOlah): array
-    {
-        $paths = [];
-
-        try {
-            foreach ($hasilOlah as $index => $encoded) {
-                $path = 'listings/'.Str::random(40).'.jpg';
-
-                Storage::disk('public')->put($path, $encoded);
-                $paths[] = $path;
-
-                $listing->images()->create([
-                    'path_foto' => $path,
-                    'is_primary' => $index === 0,
-                ]);
-            }
-        } catch (Throwable $e) {
-            Storage::disk('public')->delete($paths);
-
-            throw $e;
-        }
-
-        return $paths;
     }
 }
