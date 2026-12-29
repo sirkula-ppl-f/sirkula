@@ -111,8 +111,8 @@ class CreateListingTest extends TestCase
                     UploadedFile::fake()->image('b.png'),
                 ],
             ]))
-            ->assertRedirect(route('listings.create'))
-            ->assertSessionHas('success')
+            ->assertRedirect(route('listings.index'))
+            ->assertSessionHas('status')
             ->assertSessionHasNoErrors();
 
         $listing = Listing::firstOrFail();
@@ -132,7 +132,8 @@ class CreateListingTest extends TestCase
     {
         $this->actingAs($this->warga)
             ->post(route('listings.store'), $this->payload(['action' => 'submit']))
-            ->assertRedirect(route('listings.create'))
+            ->assertRedirect(route('listings.index'))
+            ->assertSessionHas('status')
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('listings', [
@@ -287,7 +288,7 @@ class CreateListingTest extends TestCase
         $this->actingAs($this->warga)
             ->post(route('listings.store'), $this->payloadDaurUlang(['material_id' => $material->id, 'berat_per_lot' => '12.5']))
             ->assertSessionHasNoErrors()
-            ->assertRedirect(route('listings.create'));
+            ->assertRedirect(route('listings.index'));
 
         $listing = Listing::firstOrFail();
         $this->assertSame('RECYCLABLE', $listing->listing_type);
@@ -419,7 +420,7 @@ class CreateListingTest extends TestCase
         $this->actingAs($this->warga)
             ->post(route('listings.store'), $this->payloadUpcycle(['storefront_id' => $etalase->id]))
             ->assertSessionHasNoErrors()
-            ->assertRedirect(route('listings.create'));
+            ->assertRedirect(route('listings.index'));
 
         $listing = Listing::firstOrFail();
         $this->assertSame('UPCYCLE', $listing->listing_type);
@@ -536,5 +537,18 @@ class CreateListingTest extends TestCase
             ->assertViewHas('activeHubRegionIds', [$this->region->id])
             ->assertSee('Pengajuan keanggotaan Hub Anda masih menunggu persetujuan pengelola Hub.')
             ->assertSee(route('hub-memberships.index'), false);
+    }
+
+    public function test_pesan_validasi_hub_dan_foto_menggunakan_label_bahasa_indonesia(): void
+    {
+        $this->actingAs($this->warga)
+            ->post(route('listings.store'), $this->payload([
+                'hub_id' => '',
+                'fotos' => [],
+            ]))
+            ->assertSessionHasErrors([
+                'hub_id' => 'Hub komunitas wajib diisi.',
+                'fotos' => 'Foto produk wajib diisi.',
+            ]);
     }
 }

@@ -117,9 +117,20 @@ class StoreListingRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'tipe' => 'jenis listing',
+            'judul' => 'judul listing',
+            'kategori_id' => 'kategori',
+            'kondisi' => 'kondisi',
+            'harga' => 'harga',
+            'stok' => 'stok',
+            'wilayah_id' => 'wilayah',
+            'hub_id' => 'hub komunitas',
+            'deskripsi' => 'deskripsi',
             'material_id' => 'jenis material',
             'berat_per_lot' => 'berat per lot',
             'storefront_id' => 'etalase',
+            'fotos' => 'foto produk',
+            'fotos.*' => 'foto produk',
         ];
     }
 }

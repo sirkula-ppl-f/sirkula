@@ -321,4 +321,56 @@ class ListingUploadAndPriceTest extends TestCase
             ->getJson(route('listings.reference-price'))
             ->assertForbidden();
     }
+
+    public function test_halaman_edit_listing_daur_ulang_langsung_menampilkan_harga_acuan_awal(): void
+    {
+        $provinsi = Region::create(['name' => 'Jawa Barat', 'code' => 'JBR']);
+        $hubJabar = Hub::create([
+            'name' => 'Hub Jawa Barat',
+            'type' => 'BANK_SAMPAH',
+            'region_id' => $provinsi->id,
+            'public_address' => 'Jl. Jabar No. 1',
+            'description' => 'Hub contoh',
+            'status' => 'ACTIVE',
+        ]);
+        HubMembership::create([
+            'hub_id' => $hubJabar->id,
+            'user_id' => $this->warga->id,
+            'status' => HubMembershipStatus::Approved,
+            'requested_at' => now(),
+            'reviewed_at' => now(),
+        ]);
+
+        $material = Material::factory()->create(['name' => 'Plastik PET']);
+        ReferencePrice::factory()->forMaterial($material)->forRegion($provinsi)->effectiveOn('2026-10-01')->create([
+            'price_per_kg' => 4500,
+            'source' => 'Bank Sampah Induk',
+        ]);
+
+        $listing = Listing::create([
+            'user_id' => $this->warga->id,
+            'listing_type' => ListingType::Recyclable->value,
+            'title' => 'Botol PET Terpilah',
+            'category_id' => Category::factory()->forTypes(ListingType::Recyclable)->create()->id,
+            'item_condition' => 'Baik',
+            'price' => 45000,
+            'stock' => 2,
+            'sale_unit' => 'LOT',
+            'material_id' => $material->id,
+            'weight_per_lot_kg' => 10,
+            'hub_id' => $hubJabar->id,
+            'region_id' => $provinsi->id,
+            'description' => 'Botol PET bersih.',
+            'review_status' => 'DRAFT',
+            'publish_status' => 'INACTIVE',
+        ]);
+
+        $this->actingAs($this->warga)
+            ->get(route('listings.edit', $listing))
+            ->assertOk()
+            ->assertSee('<title>Ubah Listing · Sirkula</title>', false)
+            ->assertSee('data-url="/listings/harga-acuan"', false)
+            ->assertSee('Plastik PET (Jawa Barat): Rp 4.500/kg')
+            ->assertSee('setara Rp45.000 per lot 10 kg');
+    }
 }

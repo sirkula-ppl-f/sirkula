@@ -60,13 +60,38 @@ class ListingController extends Controller
         };
     }
 
-    public function edit(Listing $listing)
+    public function edit(Listing $listing, ReferencePriceService $referencePriceService)
     {
         $this->pastikanBisaDiubah($listing);
 
+        $initialReferencePrice = null;
+        if ($listing->listing_type === ListingType::Recyclable->value && $listing->material_id && $listing->region_id) {
+            $material = Material::query()->active()->find($listing->material_id);
+            $wilayah = Region::find($listing->region_id);
+            $harga = ($material && $wilayah) ? $referencePriceService->latestFor($material, $wilayah) : null;
+
+            $initialReferencePrice = $harga === null
+                ? [
+                    'available' => false,
+                    'message' => 'Belum ada harga acuan untuk material dan wilayah ini.',
+                ]
+                : [
+                    'available' => true,
+                    'material' => $material->name,
+                    'region' => $harga->region?->name,
+                    'price_per_kg' => $harga->price_per_kg,
+                    'price_label' => IndonesianFormat::pricePerKg($harga->price_per_kg),
+                    'effective_date' => IndonesianFormat::date($harga->effective_date),
+                    'source' => $harga->source,
+                ];
+        }
+
         return view('listings.create', array_merge(
             $this->dataFormListing(),
-            ['listing' => $listing]
+            [
+                'listing' => $listing,
+                'initialReferencePrice' => $initialReferencePrice,
+            ]
         ));
     }
 
@@ -314,7 +339,7 @@ class ListingController extends Controller
             ? 'Listing berhasil disimpan sebagai draf.'
             : 'Listing berhasil dibuat dan sedang menunggu verifikasi Hub.';
 
-        return redirect()->route('listings.create')->with('success', $pesanSukses);
+        return redirect()->route('listings.index')->with('status', $pesanSukses);
     }
 
     /**

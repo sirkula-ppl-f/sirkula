@@ -26,14 +26,15 @@
     ];
 
     // Kelas input disamakan untuk semua field; border merah bila field error.
-    $kelas = fn (string $field) => 'w-full rounded-lg shadow-sm text-sm focus:border-brand-600 focus:ring-brand-600 px-3 py-2.5 placeholder:text-gray-400 disabled:bg-gray-50 disabled:text-gray-500 '
+    $kelas = fn (string $field) => 'w-full rounded-lg border bg-white shadow-sm text-sm focus:border-brand-600 focus:ring-brand-600 px-3 py-2.5 placeholder:text-gray-400 disabled:bg-gray-50 disabled:text-gray-500 '
         .($errors->has($field) ? 'border-red-500' : 'border-gray-300');
     $kelasLabel = 'block text-xs font-bold text-gray-800 mb-1.5';
 
     $beratLama = old('berat_per_lot', $listing?->weight_per_lot_kg !== null ? rtrim(rtrim((string) $listing->weight_per_lot_kg, '0'), '.') : null);
+    $initialReferencePrice ??= null;
 @endphp
 
-<x-layouts.app>
+<x-layouts.app :pageTitle="$listing ? 'Ubah Listing' : 'Buat Listing Baru'">
     <a href="{{ route('listings.index') }}" class="mb-3 inline-flex items-center text-sm font-medium text-brand-700 hover:underline">
         &larr; Kembali ke Listing Saya
     </a>
@@ -182,10 +183,25 @@
                     </div>
 
                     <!-- Harga acuan material (FR-008), khusus Material Daur Ulang -->
-                    <div id="info-harga-acuan" data-khusus="RECYCLABLE" data-url="{{ route('listings.reference-price') }}" @if (! $daurUlang) hidden @endif
+                    @php
+                        $teksAcuanAwal = 'Pilih jenis material dan wilayah untuk melihat harga acuan.';
+                        if (is_array($initialReferencePrice)) {
+                            if ($initialReferencePrice['available'] ?? false) {
+                                $teksAcuanAwal = "{$initialReferencePrice['material']} ({$initialReferencePrice['region']}): {$initialReferencePrice['price_label']}";
+                                if ($beratLama !== null && (float) $beratLama > 0) {
+                                    $estimasiLot = 'Rp'.number_format((int) round($initialReferencePrice['price_per_kg'] * (float) $beratLama), 0, ',', '.');
+                                    $teksAcuanAwal .= " · setara {$estimasiLot} per lot {$beratLama} kg";
+                                }
+                                $teksAcuanAwal .= ". Berlaku sejak {$initialReferencePrice['effective_date']} · Sumber: {$initialReferencePrice['source']}.";
+                            } else {
+                                $teksAcuanAwal = $initialReferencePrice['message'] ?? $teksAcuanAwal;
+                            }
+                        }
+                    @endphp
+                    <div id="info-harga-acuan" data-khusus="RECYCLABLE" data-url="{{ route('listings.reference-price', [], false) }}" @if (! $daurUlang) hidden @endif
                          class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900" aria-live="polite">
                         <p class="font-bold">Harga acuan material</p>
-                        <p id="harga-acuan-teks" class="mt-0.5">Pilih jenis material dan wilayah untuk melihat harga acuan.</p>
+                        <p id="harga-acuan-teks" class="mt-0.5">{{ $teksAcuanAwal }}</p>
                         <p class="mt-0.5 text-[11px] text-amber-800">Hanya sebagai pembanding. Harga jual tetap kamu tentukan sendiri.</p>
                     </div>
 
@@ -525,8 +541,9 @@
             const teksAcuan = document.getElementById('harga-acuan-teks');
             const materialSelect = document.getElementById('material_id');
             const beratInput = document.getElementById('berat_per_lot');
+            const initialReferencePrice = @json($initialReferencePrice);
             let permintaanAcuan = null;
-            let hargaAcuanTerakhir = null;
+            let hargaAcuanTerakhir = initialReferencePrice && initialReferencePrice.available ? initialReferencePrice : null;
 
             function formatRupiah(angka) {
                 return 'Rp' + Math.round(angka).toLocaleString('id-ID');
@@ -565,7 +582,11 @@
                     url.searchParams.set('material_id', materialSelect.value);
                     url.searchParams.set('wilayah_id', wilayahSelect.value);
 
-                    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: permintaanAcuan.signal });
+                    const res = await fetch(url, {
+                        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                        credentials: 'same-origin',
+                        signal: permintaanAcuan.signal,
+                    });
                     if (!res.ok) throw new Error('gagal');
 
                     const data = await res.json();
@@ -587,7 +608,12 @@
             materialSelect.addEventListener('change', muatHargaAcuan);
             wilayahSelect.addEventListener('change', muatHargaAcuan);
             beratInput.addEventListener('input', tampilkanHargaAcuan);
-            muatHargaAcuan();
+
+            if (initialReferencePrice === null) {
+                muatHargaAcuan();
+            } else if (hargaAcuanTerakhir) {
+                tampilkanHargaAcuan();
+            }
         });
     </script>
 </x-layouts.app>

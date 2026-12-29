@@ -1,4 +1,4 @@
-<x-layouts.app>
+<x-layouts.app pageTitle="Listing Saya">
     <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div>
             <h1 class="text-3xl font-bold">Listing Saya</h1>
@@ -52,7 +52,7 @@
                         @endif
                     </td>
                     <td class="px-5 py-4">{{ \App\Enums\ListingType::tryFrom((string) $listing->listing_type)?->label() ?? '-' }}</td>
-                    <td class="px-5 py-4"><span class="rounded-md px-2 py-1 text-xs font-bold {{ $warna }}">{{ $status }}</span></td>
+                    <td class="px-5 py-4"><span class="inline-block whitespace-nowrap rounded-md px-2 py-1 text-xs font-bold {{ $warna }}">{{ $status }}</span></td>
                     <td class="px-5 py-4 text-gray-500">{{ $listing->updated_at->locale('id')->translatedFormat('d M Y') }}</td>
                     <td class="px-5 py-4">
                         <div class="flex gap-2">
