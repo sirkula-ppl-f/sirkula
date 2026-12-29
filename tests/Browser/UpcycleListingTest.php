@@ -8,7 +8,6 @@ use App\Models\Category;
 use App\Models\Hub;
 use App\Models\HubMembership;
 use App\Models\Listing;
-use App\Models\Material;
 use App\Models\Region;
 use App\Models\Storefront;
 use App\Models\User;
@@ -42,14 +41,14 @@ class UpcycleListingTest extends DuskTestCase
      */
     private function siapkanData(): array
     {
-        $region = Region::create(['name' => 'Bandung', 'code' => 'BDG']);
+        $region = Region::create(['name' => 'Bandung Barat', 'code' => 'BDB']);
         $warga = User::factory()->create(['region_id' => $region->id]);
         $hub = Hub::create([
-            'name' => 'Hub Bandung',
-            'type' => 'BANK_SAMPAH',
+            'name' => 'Hub Lembang',
+            'type' => 'RW',
             'region_id' => $region->id,
-            'public_address' => 'Jl. Bandung No. 1',
-            'description' => 'Hub pengelolaan sampah',
+            'public_address' => 'Jl. Lembang No. 1',
+            'description' => 'Hub komunitas pengrajin',
             'status' => 'ACTIVE',
         ]);
         HubMembership::create([
@@ -65,8 +64,7 @@ class UpcycleListingTest extends DuskTestCase
             'region' => $region,
             'hub' => $hub,
             'preloved' => Category::factory()->forTypes(ListingType::Preloved)->create(),
-            'daurUlang' => Category::factory()->forTypes(ListingType::Recyclable)->create(),
-            'material' => Material::factory()->create(['name' => 'Plastik PET']),
+            'upcycle' => Category::factory()->forTypes(ListingType::Upcycle)->create(),
         ];
     }
 
