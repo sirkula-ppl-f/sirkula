@@ -163,7 +163,9 @@ class HubMembershipTest extends TestCase
             ->patch(route('manager.hub-memberships.update', $membership), [
                 'decision' => HubMembershipStatus::Rejected->value,
             ])
-            ->assertSessionHasErrors('reason');
+            ->assertSessionHasErrors([
+                'reason' => 'Alasan penolakan wajib diisi.',
+            ]);
 
         $this->actingAs($manager)
             ->patch(route('manager.hub-memberships.update', $membership), [

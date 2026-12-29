@@ -38,4 +38,12 @@ class ReviewHubMembershipRequest extends FormRequest
             ],
         ];
     }
+
+    public function attributes(): array
+    {
+        return [
+            'decision' => 'keputusan',
+            'reason' => 'alasan penolakan',
+        ];
+    }
 }
