@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Enums\ListingType;
 use App\Exceptions\MasterDataInUseException;
+use App\Models\AuditLog;
 use App\Models\Category;
 use App\Services\Concerns\HandlesMasterData;
+use App\Services\Concerns\RecordsAuditLog;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
@@ -14,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 class CategoryService
 {
-    use HandlesMasterData;
+    use HandlesMasterData, RecordsAuditLog;
 
     public const PER_PAGE = 15;
 
@@ -60,6 +62,8 @@ class CategoryService
 
             $this->addListingTypes($category, $types);
 
+            $this->audit('CATEGORY_CREATED', $category, __('master-data.categories.created', ['name' => $category->name]));
+
             return $category;
         });
     }
@@ -91,6 +95,8 @@ class CategoryService
 
             $this->syncListingTypes($category, $removed, $added);
 
+            $this->audit('CATEGORY_UPDATED', $category, __('master-data.categories.updated', ['name' => $category->name]));
+
             return $category->unsetRelation('categoryListingTypes');
         });
     }
@@ -100,12 +106,20 @@ class CategoryService
      */
     public function deactivate(Category $category): void
     {
-        $category->update(['is_active' => false]);
+        DB::transaction(function () use ($category) {
+            $category->update(['is_active' => false]);
+
+            $this->audit('CATEGORY_DEACTIVATED', $category, __('master-data.categories.deactivated', ['name' => $category->name]));
+        });
     }
 
     public function activate(Category $category): void
     {
-        $category->update(['is_active' => true]);
+        DB::transaction(function () use ($category) {
+            $category->update(['is_active' => true]);
+
+            $this->audit('CATEGORY_ACTIVATED', $category, __('master-data.categories.activated', ['name' => $category->name]));
+        });
     }
 
     /**
@@ -119,21 +133,36 @@ class CategoryService
     public function delete(Category $category): void
     {
         if ($category->isInUse()) {
-            throw new MasterDataInUseException(__('master-data.categories.in_use'));
+            throw $this->deletionRejected($category);
         }
 
         try {
             DB::transaction(function () use ($category) {
                 $category->categoryListingTypes()->delete();
                 $category->delete();
+
+                $this->audit('CATEGORY_DELETED', $category, __('master-data.categories.deleted', ['name' => $category->name]));
             });
         } catch (QueryException $e) {
             if ($e->getCode() !== '23000') {
                 throw $e;
             }
 
-            throw new MasterDataInUseException(__('master-data.categories.in_use'), 0, $e);
+            throw $this->deletionRejected($category, $e);
         }
+    }
+
+    /**
+     * Catat penghapusan yang ditolak sebagai REJECTED, lalu kembalikan exception-nya untuk dilempar.
+     * Dipanggil di luar transaksi (sebelum dimulai atau setelah di-rollback) supaya catatan tetap ada.
+     */
+    private function deletionRejected(Category $category, ?QueryException $previous = null): MasterDataInUseException
+    {
+        $message = __('master-data.categories.in_use');
+
+        $this->audit('CATEGORY_DELETED', $category, $message, AuditLog::RESULT_REJECTED);
+
+        return new MasterDataInUseException($message, 0, $previous);
     }
 
     /**
