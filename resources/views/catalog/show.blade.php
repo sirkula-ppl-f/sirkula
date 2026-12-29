@@ -278,7 +278,6 @@
                         @else
                             <p class="mt-0.5 font-semibold text-gray-900">Belum tersedia</p>
                         @endif
-
                         @if ($listing->storefront)
                             <a
                                 href="{{ route('storefront.show', $listing->storefront->slug) }}"
@@ -288,7 +287,6 @@
                                 Lihat etalase: {{ $listing->storefront->name }} &rarr;
                             </a>
                         @endif
-
                         @if ($listing->hub)
                             <p class="mt-1 text-xs text-gray-600">
                                 Terdaftar di {{ $listing->hub->name }} · Listing disetujui pengelola hub

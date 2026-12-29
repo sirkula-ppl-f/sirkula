@@ -264,4 +264,36 @@ class OrderHistoryTest extends TestCase
             ->assertOk()
             ->assertSee('Pembayaran berhasil dikonfirmasi.');
     }
+
+    public function test_seller_dapat_membuka_detail_pesanannya_sendiri(): void
+    {
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+
+        $order = Order::factory()->create([
+            'buyer_id' => $buyer->id,
+            'seller_id' => $seller->id,
+        ]);
+
+        $this->actingAs($seller)
+            ->get(route('orders.show', $order))
+            ->assertOk()
+            ->assertSee($order->order_number);
+    }
+
+    public function test_pengguna_lain_tidak_dapat_membuka_bukti_transaksi(): void
+    {
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+        $otherUser = User::factory()->create();
+
+        $order = Order::factory()->paid()->create([
+            'buyer_id' => $buyer->id,
+            'seller_id' => $seller->id,
+        ]);
+
+        $this->actingAs($otherUser)
+            ->get(route('orders.receipt', $order))
+            ->assertNotFound();
+    }
 }
