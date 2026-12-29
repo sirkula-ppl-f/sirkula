@@ -44,7 +44,7 @@ class TransactionController extends Controller
                 $nested->where('orders.status', Order::STATUS_PAYMENT_REVIEW)
                     ->orWhereHas('payment', fn ($payment) => $payment
                         ->where('status', PaymentStatus::Pending->value)
-                        ->where('payments.updated_at', '<=', now()->subMinutes(PaymentReconciliationService::BATAS_TUNGGU_MENIT))); 
+                        ->where('payments.updated_at', '<=', now()->subMinutes(PaymentReconciliationService::BATAS_TUNGGU_MENIT)));
             }))
             ->latest('orders.created_at')
             ->paginate(15)
