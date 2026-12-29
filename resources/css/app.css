@@ -27,10 +27,12 @@
 
 /* Samakan tampilan <select> di semua browser agar panah tidak turun baris & tinggi sejajar <input>. */
 select:not([multiple]):not([size]) {
+    -webkit-appearance: none;
+    -moz-appearance: none;
     appearance: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
     background-position: right 0.625rem center;
     background-repeat: no-repeat;
     background-size: 1rem 1rem;
-    padding-inline-end: 2rem;
+    padding-inline-end: 2.25rem;
 }
