@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\HubMembershipStatus;
 use App\Enums\ItemCondition;
+use App\Enums\ListingModerationStatus;
 use App\Enums\ListingType;
 use App\Http\Requests\StoreListingRequest;
 use App\Http\Requests\UpdateListingRequest;
@@ -49,6 +50,8 @@ class ListingController extends Controller
             $listing->review_status === 'DRAFT' => 'draf',
             $listing->review_status === 'PENDING_REVIEW' => 'menunggu',
             $listing->review_status === 'REJECTED' => 'ditolak',
+            // Disetujui hub tetapi dinonaktifkan admin (PBI-06): tidak tampil di katalog.
+            $listing->moderation_status === ListingModerationStatus::Hidden => 'nonaktif',
             default => 'tayang',
         };
     }
