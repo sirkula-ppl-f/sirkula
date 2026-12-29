@@ -11,13 +11,13 @@
                     </p>
                 @endif
 
-                <p class="mt-1 text-xs text-gray-500">
-                    url('/etalase')/<span class="font-medium text-brand-700">{{ $storefront->slug }}</span>
-                    @if ($storefront->region)
-                        <span class="mx-1.5">&middot;</span>
-                        <span>{{ $storefront->region->name }}</span>
-                    @endif
-                </p>
+                @if ($storefront->region)
+                    <p class="mt-1 text-sm text-gray-600">
+                        Wilayah asal: <span class="font-medium text-gray-900">{{ $storefront->region->name }}</span>
+                    </p>
+                @endif
+
+                <p class="mt-1 text-xs text-gray-500">{{ url('/etalase') }}/{{ $storefront->slug }}</p>
             </div>
 
             <a
