@@ -28,11 +28,19 @@
 
     <x-alert type="error" :message="session('error')" class="mb-6" />
 
-    <div class="mb-6">
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
         <p class="max-w-2xl text-sm text-gray-700">
             Tangguhkan atau aktifkan kembali akun pengguna dengan alasan yang tercatat di log audit.
             Penangguhan langsung mencabut seluruh sesi aktif pengguna.
         </p>
+
+        <a
+            href="{{ route('admin.audit-logs.index') }}"
+            dusk="view-audit-logs"
+            class="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-800 hover:bg-gray-50"
+        >
+            Lihat Log Audit
+        </a>
     </div>
 
     <div class="mb-6 flex flex-col gap-4 rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-200 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">

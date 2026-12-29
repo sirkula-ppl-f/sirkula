@@ -110,6 +110,7 @@ class ListingModerationServiceTest extends TestCase
         $this->assertSame(Listing::class, $audit->entity_type);
         $this->assertSame($listing->id, (int) $audit->entity_id);
         $this->assertSame('SUCCESS', $audit->result);
+        $this->assertSame('req-nonaktif-0001', $audit->request_id);
         $this->assertSame(self::ALASAN, $audit->reason);
         $this->assertSame('10.20.30.40', $audit->ip_address);
         $this->assertSame('Peramban Uji/1.0', $audit->user_agent);
@@ -178,6 +179,7 @@ class ListingModerationServiceTest extends TestCase
         $this->assertSame(2, AuditLog::count());
         $this->assertSame('LISTING_DEACTIVATED', $ditolak->action);
         $this->assertSame('REJECTED', $ditolak->result);
+        $this->assertSame('req-nonaktif-0005', $ditolak->request_id);
         $this->assertSame(__('listing-moderation.errors.already_hidden'), $ditolak->reason);
         $this->assertSame(Listing::class, $ditolak->entity_type);
         $this->assertSame($listing->id, (int) $ditolak->entity_id);
