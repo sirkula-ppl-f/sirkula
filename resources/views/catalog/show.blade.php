@@ -30,7 +30,7 @@
     $isOwnListing = auth()->check() && (int) auth()->id() === (int) $listing->user_id;
 @endphp
 
-<x-layouts.app :title="$listing->title">
+<x-layouts.app :pageTitle="$listing->title">
     <div class="mx-auto max-w-5xl">
         <div class="mb-6 flex flex-wrap items-center justify-between gap-2">
             <a
@@ -69,7 +69,9 @@
                                 src="{{ $primaryImage->url }}"
                                 alt="{{ $listing->title }}"
                                 class="h-full w-full object-cover"
+                                onerror="this.style.display='none';this.nextElementSibling?.classList.remove('hidden');"
                             >
+                            <span class="hidden text-sm font-medium text-gray-500">Foto produk belum tersedia</span>
                         @else
                             <span class="text-sm font-medium text-gray-500">Foto produk belum tersedia</span>
                         @endif
@@ -113,9 +115,9 @@
                         @endif
                     </div>
 
-                    <h2 class="mt-3 text-2xl font-bold text-gray-900">
+                    <h1 class="mt-3 text-2xl font-bold text-gray-900">
                         {{ $listing->title }}
-                    </h2>
+                    </h1>
 
                     <p class="mt-3 text-2xl font-bold text-brand-700" dusk="listing-price">
                         Rp{{ number_format($listing->price, 0, ',', '.') }}
@@ -267,28 +269,30 @@
                     {{-- Informasi Penjual --}}
                     <div class="mt-5 rounded-xl border border-gray-200 bg-gray-50/60 p-4 text-sm">
                         <p class="text-xs text-gray-500">Penjual</p>
-                        @if ($listing->seller)
-                            <a
-                                href="{{ route('profil.show', $listing->seller) }}"
-                                dusk="catalog-seller-profile-link"
-                                class="mt-0.5 inline-flex font-semibold text-brand-700 hover:underline"
-                            >
-                                {{ $listing->seller->name }}
-                            </a>
-                        @else
-                            <p class="mt-0.5 font-semibold text-gray-900">Belum tersedia</p>
-                        @endif
-                        @if ($listing->storefront)
-                            <a
-                                href="{{ route('storefront.show', $listing->storefront->slug) }}"
-                                dusk="catalog-storefront-link"
-                                class="mt-2 inline-flex items-center text-sm font-semibold text-brand-700 hover:underline"
-                            >
-                                Lihat etalase: {{ $listing->storefront->name }} &rarr;
-                            </a>
-                        @endif
+                        <div class="mt-1 flex flex-col items-start gap-1.5">
+                            @if ($listing->seller)
+                                <a
+                                    href="{{ route('profil.show', $listing->seller) }}"
+                                    dusk="catalog-seller-profile-link"
+                                    class="inline-flex font-semibold text-brand-700 hover:underline"
+                                >
+                                    {{ $listing->seller->name }}
+                                </a>
+                            @else
+                                <p class="font-semibold text-gray-900">Belum tersedia</p>
+                            @endif
+                            @if ($listing->storefront)
+                                <a
+                                    href="{{ route('storefront.show', $listing->storefront->slug) }}"
+                                    dusk="catalog-storefront-link"
+                                    class="inline-flex items-center text-sm font-semibold text-brand-700 hover:underline"
+                                >
+                                    Lihat etalase: {{ $listing->storefront->name }} &rarr;
+                                </a>
+                            @endif
+                        </div>
                         @if ($listing->hub)
-                            <p class="mt-1 text-xs text-gray-600">
+                            <p class="mt-2 text-xs text-gray-600">
                                 Terdaftar di {{ $listing->hub->name }} · Listing disetujui pengelola hub
                             </p>
                         @endif
@@ -306,7 +310,7 @@
 
             {{-- Cuplikan Panduan Kontekstual (PBI-18 / FR-024) --}}
             <div class="mt-6">
-                <x-guide-tip placement="detail_page" />
+                <x-guide-tip placement="detail_page" :listing-type="$listingType?->value" />
             </div>
 
             <div class="mt-8 border-t border-gray-100 pt-6">

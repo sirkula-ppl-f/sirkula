@@ -339,7 +339,9 @@
                             alt="{{ $listing->title }}"
                             class="h-full w-full object-cover transition duration-200 group-hover:scale-105"
                             loading="lazy"
+                            onerror="this.style.display='none';this.nextElementSibling?.classList.remove('hidden');"
                         >
+                        <span class="hidden text-xs font-medium text-gray-500">Foto produk</span>
                     @else
                         <span class="text-xs font-medium text-gray-500">Foto produk</span>
                     @endif

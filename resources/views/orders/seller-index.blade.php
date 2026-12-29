@@ -13,7 +13,7 @@
                     Filter status
                 </label>
                 <select id="status" name="status"
-                    class="rounded-lg border-gray-300 text-sm focus:border-brand-500 focus:ring-brand-500">
+                    class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-brand-500 focus:ring-brand-500">
                     <option value="">Semua status</option>
                     @php
                         $statusLabels = [

@@ -1,4 +1,4 @@
-<x-layouts.app title="Checkout">
+<x-layouts.app pageTitle="Checkout">
     <div class="mb-6">
         <a href="{{ route('cart.index') }}" class="text-sm text-gray-600 hover:text-gray-900">
             &larr; Kembali ke keranjang
