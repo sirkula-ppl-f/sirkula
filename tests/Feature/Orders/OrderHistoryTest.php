@@ -296,4 +296,43 @@ class OrderHistoryTest extends TestCase
             ->get(route('orders.receipt', $order))
             ->assertNotFound();
     }
+
+    public function test_dashboard_warga_menampilkan_pintasan_riwayat_pesanan_tanpa_teks_placeholder(): void
+    {
+        $warga = User::factory()->create();
+
+        $this->actingAs($warga)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('Halaman ini masih placeholder')
+            ->assertSee(route('orders.buyer.index'), false)
+            ->assertSee(route('orders.seller.index'), false)
+            ->assertSee('Riwayat Pembelian')
+            ->assertSee('Riwayat Penjualan');
+    }
+
+    public function test_riwayat_pembelian_menampilkan_tombol_lanjutkan_pembayaran_hanya_saat_bisa_dibayar(): void
+    {
+        $buyer = User::factory()->create();
+        $seller = User::factory()->create();
+
+        $payableOrder = Order::factory()->create([
+            'buyer_id' => $buyer->id,
+            'seller_id' => $seller->id,
+            'status' => Order::STATUS_PENDING_PAYMENT,
+            'expires_at' => now()->addHours(12),
+        ]);
+
+        $paidOrder = Order::factory()->paid()->create([
+            'buyer_id' => $buyer->id,
+            'seller_id' => $seller->id,
+        ]);
+
+        $this->actingAs($buyer)
+            ->get(route('orders.buyer.index'))
+            ->assertOk()
+            ->assertSee(route('payments.show', $payableOrder->id), false)
+            ->assertSee('Lanjutkan Pembayaran')
+            ->assertDontSee(route('payments.show', $paidOrder->id), false);
+    }
 }
