@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\HubMembershipStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreHubRequest;
 use App\Http\Requests\Admin\UpdateHubRequest;
 use App\Models\Hub;
+use App\Models\HubMembership;
 use App\Models\Region;
 use App\Models\User;
 use App\Services\HubService;
@@ -88,9 +90,15 @@ class HubController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'email']);
 
+        $pendingMembershipsCount = HubMembership::query()
+            ->where('hub_id', $hub->id)
+            ->where('status', HubMembershipStatus::Pending->value)
+            ->count();
+
         return view('admin.hubs.show', compact(
             'hub',
-            'eligibleUsers'
+            'eligibleUsers',
+            'pendingMembershipsCount',
         ));
     }
 

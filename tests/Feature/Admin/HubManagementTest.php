@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Enums\HubMembershipStatus;
 use App\Models\Hub;
 use App\Models\HubManager;
+use App\Models\HubMembership;
 use App\Models\Region;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -375,5 +377,20 @@ class HubManagementTest extends TestCase
         ])->assertSessionHasErrors('hub');
 
         $this->assertSame('Hub Bandung', $this->hub->fresh()->name);
+    }
+
+    public function test_detail_hub_menampilkan_info_peninjauan_pengelola_dan_jumlah_pengajuan_menunggu(): void
+    {
+        HubMembership::create([
+            'hub_id' => $this->hub->id,
+            'user_id' => User::factory()->create()->id,
+            'status' => HubMembershipStatus::Pending,
+            'requested_at' => now(),
+        ]);
+
+        $this->get(route('admin.hubs.show', $this->hub))
+            ->assertOk()
+            ->assertSee('Pengajuan Anggota')
+            ->assertSee('Saat ini terdapat 1 pengajuan keanggotaan menunggu persetujuan Pengelola Hub.');
     }
 }

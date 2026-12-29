@@ -118,6 +118,16 @@
                 <p class="mt-1 text-sm text-gray-500">
                     {{ __('hub.manager.description', [], 'id') }}
                 </p>
+                <div class="mt-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+                    <p>
+                        Pengajuan keanggotaan warga untuk Hub ini ditinjau langsung oleh <strong>Pengelola Hub</strong> yang aktif melalui menu <em>Pengajuan Anggota</em>.
+                    </p>
+                    @if (($pendingMembershipsCount ?? 0) > 0)
+                        <p class="mt-1 font-semibold" dusk="hub-pending-memberships-count">
+                            Saat ini terdapat {{ $pendingMembershipsCount }} pengajuan keanggotaan menunggu persetujuan Pengelola Hub.
+                        </p>
+                    @endif
+                </div>
             </div>
 
             {{-- Form Penugasan --}}
