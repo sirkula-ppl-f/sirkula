@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Hub;
 use App\Models\HubMembership;
 use App\Models\Listing;
+use App\Models\ListingImage;
 use App\Models\Material;
 use App\Models\ReferencePrice;
 use App\Models\Region;
@@ -203,6 +204,67 @@ class ListingUploadAndPriceTest extends TestCase
         $this->assertSame('Judul Baru', $listing->refresh()->title);
         $this->assertTrue(Storage::disk('public')->exists('listings/lama.jpg'));
         $this->assertCount(1, $listing->images);
+    }
+
+    public function test_foto_yang_sudah_tertulis_dibersihkan_bila_penyimpanan_gagal_di_tengah_saat_buat_listing(): void
+    {
+        $this->withoutExceptionHandling();
+        $this->gagalPadaFotoKe(2);
+
+        try {
+            $this->actingAs($this->warga)->post(route('listings.store'), $this->payload([
+                'fotos' => [
+                    UploadedFile::fake()->image('a.jpg'),
+                    UploadedFile::fake()->image('b.jpg'),
+                    UploadedFile::fake()->image('c.jpg'),
+                ],
+            ]));
+            $this->fail('Seharusnya melempar exception.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('simulasi gagal', $e->getMessage());
+        }
+
+        $this->assertDatabaseCount('listings', 0);
+        $this->assertDatabaseCount('listing_images', 0);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_foto_yang_sudah_tertulis_dibersihkan_bila_penyimpanan_gagal_di_tengah_saat_ubah_listing(): void
+    {
+        $this->withoutExceptionHandling();
+        $listing = $this->listingDenganFotoLama();
+        $this->gagalPadaFotoKe(2);
+
+        try {
+            $this->actingAs($this->warga)->put(route('listings.update', $listing), $this->payload([
+                'judul' => 'Judul Baru',
+                'fotos' => [
+                    UploadedFile::fake()->image('a.jpg'),
+                    UploadedFile::fake()->image('b.jpg'),
+                ],
+            ]));
+            $this->fail('Seharusnya melempar exception.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('simulasi gagal', $e->getMessage());
+        }
+
+        // Transaksi dibatalkan: data dan foto lama utuh, berkas baru tidak tersisa.
+        $listing->refresh();
+        $this->assertSame('Sepeda Lama', $listing->title);
+        $this->assertSame(['listings/lama.jpg'], $listing->images()->pluck('path_foto')->all());
+        $this->assertSame(['listings/lama.jpg'], Storage::disk('public')->allFiles());
+    }
+
+    /** Simulasi gangguan: penyimpanan baris foto ke-$urutan melempar error. */
+    private function gagalPadaFotoKe(int $urutan): void
+    {
+        $hitung = 0;
+
+        ListingImage::creating(function () use (&$hitung, $urutan) {
+            if (++$hitung === $urutan) {
+                throw new \RuntimeException('simulasi gagal');
+            }
+        });
     }
 
     // --- FR-008: harga acuan di form listing ---

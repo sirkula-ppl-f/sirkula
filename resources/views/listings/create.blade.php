@@ -181,7 +181,7 @@
                         </div>
                     </div>
 
-                                        <!-- Harga acuan material (FR-008), khusus Material Daur Ulang -->
+                    <!-- Harga acuan material (FR-008), khusus Material Daur Ulang -->
                     <div id="info-harga-acuan" data-khusus="RECYCLABLE" data-url="{{ route('listings.reference-price') }}" @if (! $daurUlang) hidden @endif
                          class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900" aria-live="polite">
                         <p class="font-bold">Harga acuan material</p>
@@ -281,7 +281,7 @@
 
                 <h3 class="text-sm font-bold text-gray-900">Harga acuan material</h3>
                 <p class="mt-1 text-xs text-gray-500">Harga acuan hanya sebagai pembanding. Harga jual tetap ditentukan oleh penjual.</p>
-                <a href="{{ route('reference-prices.index') }}" target="_blank" rel="noopener" class="...">Lihat Harga Acuan</a>
+                <a href="{{ route('reference-prices.index') }}" target="_blank" rel="noopener" class="mt-3 inline-block rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-bold text-brand-700 shadow-sm hover:bg-gray-50">Lihat Harga Acuan</a>
             </aside>
         </div>
     </form>

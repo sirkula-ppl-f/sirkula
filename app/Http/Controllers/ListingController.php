@@ -287,24 +287,31 @@ class ListingController extends Controller
 
     /**
      * Tulis hasil olah ke disk dan catat di tabel foto.
+     * Bila gagal di tengah jalan, berkas yang sudah tertulis dihapus sebelum error dilempar lagi.
      *
      * @param  list<string>  $hasilOlah
-     * @return list<string> path yang ditulis (dipakai untuk membersihkan bila transaksi gagal)
+     * @return list<string> path yang ditulis (dipakai untuk membersihkan bila langkah setelahnya gagal)
      */
     private function simpanFoto(Listing $listing, array $hasilOlah): array
     {
         $paths = [];
 
-        foreach ($hasilOlah as $index => $encoded) {
-            $path = 'listings/'.Str::random(40).'.jpg';
+        try {
+            foreach ($hasilOlah as $index => $encoded) {
+                $path = 'listings/'.Str::random(40).'.jpg';
 
-            Storage::disk('public')->put($path, $encoded);
-            $paths[] = $path;
+                Storage::disk('public')->put($path, $encoded);
+                $paths[] = $path;
 
-            $listing->images()->create([
-                'path_foto' => $path,
-                'is_primary' => $index === 0,
-            ]);
+                $listing->images()->create([
+                    'path_foto' => $path,
+                    'is_primary' => $index === 0,
+                ]);
+            }
+        } catch (Throwable $e) {
+            Storage::disk('public')->delete($paths);
+
+            throw $e;
         }
 
         return $paths;
