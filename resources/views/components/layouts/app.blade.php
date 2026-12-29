@@ -25,8 +25,7 @@
                 $links[] = ['label' => __('listing-verification.nav', [], 'id'), 'route' => 'manager.listing-verification.index', 'active' => 'manager.listing-verification.*', 'dusk' => 'nav-listing-verification'];
             }
         }
-        $links[] = ['label' => 'Profil', 'route' => 'profil.edit', 'active' => 'profil.*', 'dusk' => 'nav-profil'];
-
+        $links[] = ['label' => 'Profil', 'route' => 'profil.index', 'active' => 'profil.*', 'dusk' => 'nav-profil'];
         if ($isAdmin) {
             // Admin sebagai peninjau cadangan verifikasi listing (FR-011).
             $links[] = ['label' => __('listing-verification.nav', [], 'id'), 'route' => 'manager.listing-verification.index', 'active' => 'manager.listing-verification.*', 'dusk' => 'nav-listing-verification'];

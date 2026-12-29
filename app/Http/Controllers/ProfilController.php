@@ -3,37 +3,59 @@
 namespace App\Http\Controllers;
 
 use App\Models\Region;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class ProfilController extends Controller
 {
-    public function edit()
+    public function show(?User $user = null): View
     {
-        $user = Auth::user();
-        $regions = Region::all(); // Mengambil semua data wilayah untuk pilihan dropdown dari Sabang sampai Merauke
+        $user ??= auth()->user();
+
+        abort_unless($user->isActive(), 404);
+
+        $user->load('region');
+
+        $approvedHubs = $user->hubMemberships()
+            ->where('status', 'APPROVED')
+            ->whereHas('hub', fn ($query) => $query->where('status', 'ACTIVE'))
+            ->with('hub')
+            ->get()
+            ->pluck('hub')
+            ->sortBy('name')
+            ->values();
+
+        $listings = $user->listings()
+            ->purchasable()
+            ->latest()
+            ->get();
+
+        return view('profil.show', compact('user', 'approvedHubs', 'listings'));
+    }
+
+    public function edit(): View
+    {
+        $user = auth()->user();
+        $regions = Region::orderBy('name')->get();
 
         return view('profil.edit', compact('user', 'regions'));
     }
 
-    /**
-     * Memperbarui informasi profil publik pengguna.
-     */
-    public function update(Request $request)
+    public function update(Request $request): RedirectResponse
     {
-        $user = Auth::user();
-
-        // Validasi disesuaikan dengan 2 input field yang ada di mockup (name dan region_id)
-        $request->validate([
+        $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'region_id' => ['required', 'exists:regions,id'], // Memastikan ID wilayah valid dari tabel regions
+            'region_id' => ['required', 'integer', 'exists:regions,id'],
         ]);
 
-        // Menyimpan perubahan data ke database
-        $user->name = $request->name;
-        $user->region_id = $request->region_id;
-        $user->save();
+        /** @var User $user */
+        $user = $request->user();
+        $user->update($validated);
 
-        return redirect()->route('profil.edit')->with('success', 'Profil publik berhasil diperbarui.');
+        return redirect()
+            ->route('profil.edit')
+            ->with('success', 'Profil berhasil diperbarui.');
     }
 }
