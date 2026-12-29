@@ -30,6 +30,17 @@ class AuditLog extends Model
         'HUB_ARCHIVED' => 'Pengarsipan Hub',
         'HUB_MANAGER_ASSIGNED' => 'Penugasan Pengelola Hub',
         'HUB_MANAGER_DEACTIVATED' => 'Penonaktifan Pengelola Hub',
+        'CATEGORY_CREATED' => 'Penambahan Kategori',
+        'CATEGORY_UPDATED' => 'Pembaruan Kategori',
+        'CATEGORY_DEACTIVATED' => 'Penonaktifan Kategori',
+        'CATEGORY_ACTIVATED' => 'Pengaktifan Kategori',
+        'CATEGORY_DELETED' => 'Penghapusan Kategori',
+        'MATERIAL_CREATED' => 'Penambahan Material',
+        'MATERIAL_UPDATED' => 'Pembaruan Material',
+        'MATERIAL_DEACTIVATED' => 'Penonaktifan Material',
+        'MATERIAL_ACTIVATED' => 'Pengaktifan Material',
+        'MATERIAL_DELETED' => 'Penghapusan Material',
+        'REFERENCE_PRICE_PUBLISHED' => 'Penerbitan Harga Acuan',
     ];
 
     /**
@@ -44,6 +55,9 @@ class AuditLog extends Model
         'hub_manager' => ['class' => HubManager::class, 'label' => 'Pengelola Hub'],
         'order' => ['class' => Order::class, 'label' => 'Pesanan'],
         'payment' => ['class' => Payment::class, 'label' => 'Pembayaran'],
+        'category' => ['class' => Category::class, 'label' => 'Kategori'],
+        'material' => ['class' => Material::class, 'label' => 'Material'],
+        'reference_price' => ['class' => ReferencePrice::class, 'label' => 'Harga Acuan'],
     ];
 
     /**
