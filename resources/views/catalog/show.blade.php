@@ -276,7 +276,6 @@
                             Lihat etalase: {{ $listing->storefront->name }} &rarr;
                         </a>
                         @endif
-                        </div>
                         <p class="mt-0.5 font-semibold text-gray-900">
                             {{ $listing->seller?->name ?? 'Belum tersedia' }}
                         </p>

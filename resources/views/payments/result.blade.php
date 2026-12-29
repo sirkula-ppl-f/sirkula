@@ -49,5 +49,17 @@
                 Kembali ke halaman pembayaran
             </a>
         @endif
+
+        <div class="mt-6 flex flex-wrap gap-3 border-t border-gray-100 pt-4">
+            <a href="{{ route('orders.show', $order->id) }}" class="inline-flex items-center rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:opacity-90" dusk="view-order-detail">
+                Lihat Detail Pesanan
+            </a>
+
+            @if ($state === 'berhasil')
+                <a href="{{ route('orders.receipt', $order->id) }}" class="inline-flex items-center rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50" dusk="view-order-receipt">
+                    Lihat Bukti Transaksi
+                </a>
+            @endif
+        </div>
     </section>
 </x-layouts.app>

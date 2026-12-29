@@ -49,9 +49,7 @@
                     </p>
                 </div>
 
-                <span class="rounded-md bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700">
-                    {{ str_replace('_', ' ', $order->status) }}
-                </span>
+                <x-orders.status-badge :status="$order->status" />
             </div>
 
             <div class="py-4">
