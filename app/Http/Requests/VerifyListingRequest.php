@@ -35,4 +35,13 @@ class VerifyListingRequest extends FormRequest
             ],
         ];
     }
+
+    public function attributes(): array
+    {
+        return [
+            'action' => 'keputusan verifikasi',
+            'revision_token' => 'penanda revisi',
+            'reason' => 'alasan penolakan',
+        ];
+    }
 }

@@ -278,6 +278,16 @@ class ListingVerificationTest extends TestCase
             ->patch(route('manager.listing-verification.update', $this->listing), $this->reviewPayload(
                 $this->listing,
                 ListingVerificationAction::Reject,
+                '',
+            ))
+            ->assertSessionHasErrors([
+                'reason' => 'Alasan penolakan wajib diisi.',
+            ]);
+
+        $this->actingAs($this->manager)
+            ->patch(route('manager.listing-verification.update', $this->listing), $this->reviewPayload(
+                $this->listing,
+                ListingVerificationAction::Reject,
                 'pendek',
             ))
             ->assertSessionHasErrors('reason');
