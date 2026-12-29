@@ -151,6 +151,53 @@ class CircularActivityBrowserTest extends DuskTestCase
         });
     }
 
+    public function test_periode_dan_peran_menyaring_riwayat_tetapi_grafik_tetap_mencakup_bulan_lalu(): void
+    {
+        $warga = User::factory()->create();
+        $rekan = User::factory()->create();
+        $awalBulan = now('Asia/Jakarta')->startOfMonth()->toImmutable();
+        $bulanLalu = $awalBulan->subSecond();
+
+        foreach ([
+            ['Kertas Bulan Ini', $awalBulan, $warga, $rekan, 25_000, 2],
+            ['Kardus Bulan Lalu', $bulanLalu, $warga, $rekan, 70_000, 7],
+            ['Botol Dijual', $awalBulan, $rekan, $warga, 40_000, 4],
+        ] as [$judul, $waktu, $pembeli, $penjual, $harga, $berat]) {
+            $order = Order::factory()->paid($waktu->utc())->create([
+                'buyer_id' => $pembeli->id,
+                'seller_id' => $penjual->id,
+                'total' => $harga,
+            ]);
+            OrderItem::factory()->recyclable($berat)->create([
+                'order_id' => $order->id,
+                'title_snapshot' => $judul,
+                'quantity' => 1,
+                'unit_price' => $harga,
+                'subtotal' => $harga,
+            ]);
+        }
+
+        $this->browse(function (Browser $browser) use ($warga, $awalBulan, $bulanLalu) {
+            $browser->resize(1280, 900)
+                ->loginAs($warga)
+                ->visit('/aktivitas-sirkular')
+                ->waitFor('@circular-filter-period')
+                ->select('@circular-filter-period', 'this_month')
+                ->select('@circular-filter-role', 'buyer')
+                ->click('@circular-filter-apply')
+                ->waitFor('@circular-filter-reset')
+                ->assertSelected('@circular-filter-period', 'this_month')
+                ->assertSelected('@circular-filter-role', 'buyer')
+                ->assertSeeIn('@circular-summary-orders', '1')
+                ->assertSeeIn('@circular-summary-amount', 'Rp 25.000')
+                ->assertSeeIn('@circular-history-table', 'Kertas Bulan Ini')
+                ->assertDontSeeIn('@circular-history-table', 'Kardus Bulan Lalu')
+                ->assertDontSeeIn('@circular-history-table', 'Botol Dijual')
+                ->assertSeeIn('@circular-month-'.$awalBulan->format('Y-m'), '2 kg')
+                ->assertSeeIn('@circular-month-'.$bulanLalu->format('Y-m'), '7 kg');
+        });
+    }
+
     public function test_tampilan_responsif_360px_tidak_melebar_horizontal(): void
     {
         $warga = User::factory()->create();

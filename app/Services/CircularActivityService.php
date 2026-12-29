@@ -108,10 +108,8 @@ class CircularActivityService
      */
     public function summarize(User $user, ?string $period = null, ?string $role = null): array
     {
-        $period = $this->normalizePeriod($period);
-        $role = $this->normalizeRole($role);
-
-        $orderQuery = $this->basePaidOrdersQuery($user, $period, $role);
+        $filters = $this->filters($period, $role);
+        $orderQuery = $this->basePaidOrdersQuery($user, $filters);
 
         // Hitung di level pesanan terlebih dahulu agar 1 pesanan dengan banyak item tidak terhitung ganda.
         $orderAggregate = (clone $orderQuery)
@@ -121,6 +119,32 @@ class CircularActivityService
         $totalPaidOrders = (int) ($orderAggregate->total_paid_orders ?? 0);
         $totalAmount = (int) ($orderAggregate->total_amount ?? 0);
 
+        $byType = $this->itemsByType($orderQuery);
+        $totalItemsQuantity = array_sum(array_column($byType, 'quantity_total'));
+        $totalWithWeight = array_sum(array_column($byType, 'items_with_weight_count'));
+        $totalWithoutWeight = array_sum(array_column($byType, 'items_without_weight_count'));
+        $totalKnownWeight = array_sum(array_column($byType, 'known_weight_kg'));
+
+        return [
+            'filters' => [
+                'period' => $filters->period,
+                'role' => $filters->role,
+            ],
+            'summary' => [
+                'total_paid_orders' => $totalPaidOrders,
+                'total_items_quantity' => $totalItemsQuantity,
+                'total_amount' => $totalAmount,
+                // Berat yang tidak diketahui tidak dianggap 0 kg (FR-022).
+                'known_weight_kg' => $totalWithWeight > 0 ? round($totalKnownWeight, 2) : null,
+                'items_with_weight_count' => $totalWithWeight,
+                'items_without_weight_count' => $totalWithoutWeight,
+            ],
+            'by_type' => $byType,
+        ];
+    }
+
+    private function itemsByType(Builder $orderQuery): array
+    {
         $itemRows = OrderItem::query()
             ->whereIn('order_id', (clone $orderQuery)->select('id'))
             ->selectRaw('type_snapshot')
@@ -137,56 +161,31 @@ class CircularActivityService
                 : (string) $row->type_snapshot);
 
         $byType = [];
-        $totalItemsQuantity = 0;
-        $totalKnownWeight = 0.0;
-        $totalWithWeight = 0;
-        $totalWithoutWeight = 0;
-
         foreach (ListingType::cases() as $listingType) {
-            $row = $itemRows->get($listingType->value);
-
-            $withWeight = (int) ($row?->with_weight_count ?? 0);
-            $withoutWeight = (int) ($row?->without_weight_count ?? 0);
-            $quantityTotal = (int) ($row?->quantity_total ?? 0);
-            $knownWeightKg = $withWeight > 0
-                ? round((float) $row->known_weight_sum, 2)
-                : null;
-
-            $byType[$listingType->value] = [
-                'type' => $listingType,
-                'label' => $listingType->label(),
-                'orders_count' => (int) ($row?->orders_count ?? 0),
-                'quantity_total' => $quantityTotal,
-                'subtotal_amount' => (int) ($row?->subtotal_amount ?? 0),
-                'known_weight_kg' => $knownWeightKg,
-                'items_with_weight_count' => $withWeight,
-                'items_without_weight_count' => $withoutWeight,
-            ];
-
-            $totalItemsQuantity += $quantityTotal;
-            $totalWithWeight += $withWeight;
-            $totalWithoutWeight += $withoutWeight;
-
-            if ($knownWeightKg !== null) {
-                $totalKnownWeight += $knownWeightKg;
-            }
+            $byType[$listingType->value] = $this->typeSummary($listingType, $itemRows->get($listingType->value));
         }
 
+        return $byType;
+    }
+
+    private function typeSummary(ListingType $listingType, ?OrderItem $row): array
+    {
+        $withWeight = (int) ($row?->with_weight_count ?? 0);
+        $withoutWeight = (int) ($row?->without_weight_count ?? 0);
+        $quantityTotal = (int) ($row?->quantity_total ?? 0);
+        $knownWeightKg = $withWeight > 0
+            ? round((float) $row->known_weight_sum, 2)
+            : null;
+
         return [
-            'filters' => [
-                'period' => $period,
-                'role' => $role,
-            ],
-            'summary' => [
-                'total_paid_orders' => $totalPaidOrders,
-                'total_items_quantity' => $totalItemsQuantity,
-                'total_amount' => $totalAmount,
-                // Berat yang tidak diketahui tidak dianggap 0 kg (FR-022).
-                'known_weight_kg' => $totalWithWeight > 0 ? round($totalKnownWeight, 2) : null,
-                'items_with_weight_count' => $totalWithWeight,
-                'items_without_weight_count' => $totalWithoutWeight,
-            ],
-            'by_type' => $byType,
+            'type' => $listingType,
+            'label' => $listingType->label(),
+            'orders_count' => (int) ($row?->orders_count ?? 0),
+            'quantity_total' => $quantityTotal,
+            'subtotal_amount' => (int) ($row?->subtotal_amount ?? 0),
+            'known_weight_kg' => $knownWeightKg,
+            'items_with_weight_count' => $withWeight,
+            'items_without_weight_count' => $withoutWeight,
         ];
     }
 
@@ -211,12 +210,30 @@ class CircularActivityService
     public function monthlySeries(User $user, int $months = self::DEFAULT_MONTHS, ?string $role = null): array
     {
         $months = max(1, min(12, $months));
-        $role = $this->normalizeRole($role);
 
         $currentMonthWib = CarbonImmutable::now(self::TIMEZONE)->startOfMonth();
         $startMonthWib = $currentMonthWib->subMonths($months - 1);
         $endMonthWib = $currentMonthWib->endOfMonth();
 
+        $buckets = $this->emptyMonths($startMonthWib, $months);
+        $orders = $this->basePaidOrdersQuery($user, $this->filters(self::PERIOD_ALL, $role))
+            ->whereBetween('paid_at', [$startMonthWib->utc(), $endMonthWib->utc()])
+            ->select(['id', 'buyer_id', 'seller_id', 'total', 'paid_at'])
+            ->with(['items:id,order_id,quantity,weight_per_unit_snapshot'])
+            ->lazyById(200);
+
+        foreach ($orders as $order) {
+            $key = $order->paid_at?->copy()->setTimezone(self::TIMEZONE)->format('Y-m');
+            if (isset($buckets[$key])) {
+                $this->addOrder($buckets[$key], $order);
+            }
+        }
+
+        return $this->toSeries($buckets);
+    }
+
+    private function emptyMonths(CarbonImmutable $startMonthWib, int $months): array
+    {
         $buckets = [];
         for ($i = 0; $i < $months; $i++) {
             $month = $startMonthWib->addMonths($i);
@@ -234,40 +251,28 @@ class CircularActivityService
             ];
         }
 
-        $this->basePaidOrdersQuery($user, self::PERIOD_ALL, $role)
-            ->whereBetween('paid_at', [$startMonthWib->utc(), $endMonthWib->utc()])
-            ->select(['id', 'buyer_id', 'seller_id', 'total', 'paid_at'])
-            ->with(['items:id,order_id,quantity,weight_per_unit_snapshot'])
-            ->chunkById(200, function ($orders) use (&$buckets): void {
-                foreach ($orders as $order) {
-                    if ($order->paid_at === null) {
-                        continue;
-                    }
+        return $buckets;
+    }
 
-                    $monthKey = CarbonImmutable::instance($order->paid_at)
-                        ->setTimezone(self::TIMEZONE)
-                        ->format('Y-m');
+    private function addOrder(array &$bucket, Order $order): void
+    {
+        $bucket['orders_count']++;
+        $bucket['total_amount'] += (int) $order->total;
 
-                    if (! array_key_exists($monthKey, $buckets)) {
-                        continue;
-                    }
+        foreach ($order->items as $item) {
+            $bucket['quantity_total'] += (int) $item->quantity;
 
-                    $buckets[$monthKey]['orders_count']++;
-                    $buckets[$monthKey]['total_amount'] += (int) $order->total;
+            if ($item->weight_per_unit_snapshot !== null) {
+                $bucket['items_with_weight_count']++;
+                $bucket['weight_sum'] += (float) $item->weight_per_unit_snapshot * $item->quantity;
+            } else {
+                $bucket['items_without_weight_count']++;
+            }
+        }
+    }
 
-                    foreach ($order->items as $item) {
-                        $buckets[$monthKey]['quantity_total'] += (int) $item->quantity;
-
-                        if ($item->weight_per_unit_snapshot !== null) {
-                            $buckets[$monthKey]['items_with_weight_count']++;
-                            $buckets[$monthKey]['weight_sum'] += (float) $item->weight_per_unit_snapshot * $item->quantity;
-                        } else {
-                            $buckets[$monthKey]['items_without_weight_count']++;
-                        }
-                    }
-                }
-            });
-
+    private function toSeries(array $buckets): array
+    {
         $maxOrders = max(1, ...array_column($buckets, 'orders_count'));
 
         $series = [];
@@ -303,8 +308,7 @@ class CircularActivityService
         ?string $role = null,
         int $perPage = self::ITEMS_PER_PAGE
     ): LengthAwarePaginator {
-        $period = $this->normalizePeriod($period);
-        $role = $this->normalizeRole($role);
+        $filters = $this->filters($period, $role);
         $perPage = max(1, min(50, $perPage));
 
         $query = OrderItem::query()
@@ -312,7 +316,7 @@ class CircularActivityService
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->with(['order:id,buyer_id,seller_id,order_number,status,paid_at']);
 
-        $this->applyPaidOrderConstraints($query, $user, $period, $role, 'orders');
+        $this->applyPaidOrderConstraints($query, $user, $filters);
 
         return $query->orderByDesc('orders.paid_at')
             ->orderByDesc('order_items.id')
@@ -320,15 +324,20 @@ class CircularActivityService
             ->withQueryString();
     }
 
+    private function filters(?string $period, ?string $role): ActivityFilters
+    {
+        return new ActivityFilters($this->normalizePeriod($period), $this->normalizeRole($role));
+    }
+
     /**
      * Query dasar pesanan lunas (PAID) milik warga sesuai filter peran dan periode.
      *
      * @return Builder<Order>
      */
-    protected function basePaidOrdersQuery(User $user, string $period, string $role): Builder
+    protected function basePaidOrdersQuery(User $user, ActivityFilters $filters): Builder
     {
         $query = Order::query();
-        $this->applyPaidOrderConstraints($query, $user, $period, $role, 'orders');
+        $this->applyPaidOrderConstraints($query, $user, $filters);
 
         return $query;
     }
@@ -343,29 +352,27 @@ class CircularActivityService
     protected function applyPaidOrderConstraints(
         Builder $query,
         User $user,
-        string $period,
-        string $role,
-        string $ordersTable
+        ActivityFilters $filters
     ): void {
         $userId = $user->getKey();
 
-        $query->where("{$ordersTable}.status", Order::STATUS_PAID);
+        $query->where('orders.status', Order::STATUS_PAID);
 
-        if ($role === self::ROLE_SELLER) {
-            $query->where("{$ordersTable}.seller_id", $userId);
-        } elseif ($role === self::ROLE_BUYER) {
-            $query->where("{$ordersTable}.buyer_id", $userId);
+        if ($filters->role === self::ROLE_SELLER) {
+            $query->where('orders.seller_id', $userId);
+        } elseif ($filters->role === self::ROLE_BUYER) {
+            $query->where('orders.buyer_id', $userId);
         } else {
-            $query->where(function (Builder $q) use ($ordersTable, $userId) {
-                $q->where("{$ordersTable}.buyer_id", $userId)
-                    ->orWhere("{$ordersTable}.seller_id", $userId);
+            $query->where(function (Builder $q) use ($userId) {
+                $q->where('orders.buyer_id', $userId)
+                    ->orWhere('orders.seller_id', $userId);
             });
         }
 
-        $range = $this->periodRange($period);
+        $range = $this->periodRange($filters->period);
 
         if ($range !== null) {
-            $query->whereBetween("{$ordersTable}.paid_at", $range);
+            $query->whereBetween('orders.paid_at', $range);
         }
     }
 
