@@ -114,13 +114,13 @@
 
             <thead class="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
                 <tr>
-                    <th scope="col" class="px-4 py-3">Waktu (WIB)</th>
-                    <th scope="col" class="px-4 py-3">Aktor</th>
-                    <th scope="col" class="px-4 py-3">Aksi</th>
-                    <th scope="col" class="px-4 py-3">Target</th>
-                    <th scope="col" class="px-4 py-3">Hasil</th>
-                    <th scope="col" class="px-4 py-3">Alasan / Keterangan</th>
-                    <th scope="col" class="px-4 py-3">ID Permintaan</th>
+                    <th scope="col" class="px-3 py-3">Waktu (WIB)</th>
+                    <th scope="col" class="px-3 py-3">Aktor</th>
+                    <th scope="col" class="px-3 py-3">Aksi</th>
+                    <th scope="col" class="px-3 py-3">Target</th>
+                    <th scope="col" class="px-3 py-3">Hasil</th>
+                    <th scope="col" class="px-3 py-3">Alasan / Keterangan</th>
+                    <th scope="col" class="px-3 py-3">ID Permintaan</th>
                 </tr>
             </thead>
 
@@ -130,28 +130,28 @@
                         $isSuccess = $log->result === AuditLog::RESULT_SUCCESS;
                     @endphp
                     <tr dusk="audit-row-{{ $log->id }}">
-                        <td class="whitespace-nowrap px-4 py-3 text-gray-800">
+                        <td class="whitespace-nowrap px-3 py-3 text-gray-800">
                             {{ $log->created_at ? IndonesianFormat::dateTimeWib($log->created_at) : '—' }}
                         </td>
-                        <td class="min-w-40 px-4 py-3 text-gray-900">
+                        <td class="min-w-36 px-3 py-3 text-gray-900">
                             @if ($log->user)
                                 <span class="font-medium">{{ $log->user->name }}</span>
-                                <span class="block break-all text-xs text-gray-500">{{ $log->user->email }}</span>
+                                <span class="block wrap-break-word text-xs text-gray-500">{{ $log->user->email }}</span>
                             @else
                                 <span class="text-gray-500">Sistem</span>
                             @endif
                         </td>
-                        <td class="whitespace-nowrap px-4 py-3">
+                        <td class="whitespace-nowrap px-3 py-3">
                             <span class="font-medium text-gray-900">{{ $log->actionLabel() }}</span>
                             <code class="mt-0.5 block text-xs text-gray-500">{{ $log->action }}</code>
                         </td>
-                        <td class="whitespace-nowrap px-4 py-3 text-gray-800">
+                        <td class="whitespace-nowrap px-3 py-3 text-gray-800">
                             <span>{{ $log->entityLabel() }}</span>
                             @if ($log->entity_id !== null)
                                 <span class="block text-xs text-gray-500">#{{ $log->entity_id }}</span>
                             @endif
                         </td>
-                        <td class="whitespace-nowrap px-4 py-3">
+                        <td class="whitespace-nowrap px-3 py-3">
                             <span
                                 @class([
                                     'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset',
@@ -162,10 +162,10 @@
                                 {{ $log->resultLabel() }}
                             </span>
                         </td>
-                        <td class="min-w-56 max-w-sm px-4 py-3 wrap-break-word text-gray-800">
+                        <td class="min-w-44 max-w-sm px-3 py-3 wrap-break-word text-gray-800">
                             {{ $log->reason ? Str::limit($log->reason, 120) : '—' }}
                         </td>
-                        <td class="whitespace-nowrap px-4 py-3">
+                        <td class="whitespace-nowrap px-3 py-3">
                             @if ($log->request_id)
                                 <code
                                     class="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-800"
